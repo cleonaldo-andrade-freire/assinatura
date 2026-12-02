@@ -1,6 +1,6 @@
 /** Regras puras (sem banco) da assinatura remota — testadas em state.test.ts. */
 
-export type RemoteDocumentType = "prescription" | "certificate";
+export type RemoteDocumentType = "prescription" | "certificate" | "evolution";
 export type RemoteSignJobStatus = "pendente" | "aguardando_aprovacao" | "assinado" | "erro" | "expirado";
 
 export interface RemoteSignJob {
@@ -32,8 +32,10 @@ export function normalizeOtpCode(raw: string): string | null {
 
 /** O agente consulta a cada ~10 s; sem notícia há 45 s = offline. */
 export const AGENT_ONLINE_WINDOW_MS = 45_000;
-/** Pedido que o PC de casa não buscou nesse tempo expira. */
+/** Pedido que o PC de casa não buscou nesse tempo expira — se o PC estiver offline. */
 export const PICKUP_TIMEOUT_MS = 90_000;
+/** Pedido na fila (lote, PC online processando um por vez) espera no máximo isso. */
+export const QUEUE_TIMEOUT_MS = 15 * 60_000;
 /** O agente desiste em 3 min; o backend dá uma folga antes de expirar sozinho. */
 export const APPROVAL_TIMEOUT_MS = 210_000;
 
@@ -45,10 +47,14 @@ export function isAgentOnline(lastSeenAt: string | null | undefined, now = new D
 /** Motivo da expiração, ou null se o pedido ainda está dentro do prazo. */
 export function expiryReason(
   job: Pick<RemoteSignJob, "status" | "created_at" | "claimed_at">,
-  now = new Date()
+  now = new Date(),
+  agentOnline = false
 ): string | null {
   const t = now.getTime();
-  if (job.status === "pendente" && t - new Date(job.created_at).getTime() > PICKUP_TIMEOUT_MS) {
+  const waiting = t - new Date(job.created_at).getTime();
+  // Com o PC online, um pedido pendente está só esperando a vez (assinatura
+  // em lote, um por vez) — não expira por isso.
+  if (job.status === "pendente" && ((!agentOnline && waiting > PICKUP_TIMEOUT_MS) || waiting > QUEUE_TIMEOUT_MS)) {
     return "O PC de casa não respondeu. Ele pode estar desligado, sem internet ou com o agente fechado.";
   }
   if (

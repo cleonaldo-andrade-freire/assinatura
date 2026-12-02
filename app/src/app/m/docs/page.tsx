@@ -3,7 +3,8 @@ import { getClinicAndRole } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { DOCUMENT_STATUS_LABEL, type DocumentStatus } from "@/lib/documentStatus";
 import { certificateSummary } from "@/lib/certificateKind";
-import { formatTimestampBR } from "@/lib/date";
+import { formatDateOnlyBR, formatTimestampBR } from "@/lib/date";
+import { BatchSignPanel, type BatchItem } from "@/components/m/BatchSignPanel";
 import type { Certificate, Prescription } from "@/lib/database.types";
 import s from "@/components/m/mobileApp.module.css";
 import { DOC_BADGE } from "@/components/m/docBadge";
@@ -46,7 +47,30 @@ export default async function MobileDocs({ searchParams }: { searchParams: { fil
     certQuery = certQuery.in("status", PENDING);
     rxQuery = rxQuery.in("status", PENDING);
   }
-  const [certs, rxs] = await Promise.all([certQuery, rxQuery]);
+  const [certs, rxs, evolutionsRes] = await Promise.all([
+    certQuery,
+    rxQuery,
+    // Evoluções que o paciente já assinou e esperam a assinatura ICP-Brasil da dentista.
+    supabase
+      .from("treatment_evolutions")
+      .select("id, patient_id, evolution_date")
+      .eq("clinic_id", clinic.id)
+      .eq("signature_status", "assinada")
+      .eq("dentist_signature_status", "nao_assinada")
+      .order("evolution_date", { ascending: false })
+      .limit(30),
+  ]);
+  const evolutions = (evolutionsRes.data ?? []) as { id: string; patient_id: string; evolution_date: string }[];
+  const evoPatientIds = [...new Set(evolutions.map((e) => e.patient_id))];
+  const { data: evoPatients } = evoPatientIds.length
+    ? await supabase.from("patients").select("id, name").in("id", evoPatientIds)
+    : { data: [] as { id: string; name: string }[] };
+  const nameById = new Map((evoPatients ?? []).map((p) => [p.id, p.name as string]));
+  const batchItems: BatchItem[] = evolutions.map((e) => ({
+    id: e.id,
+    title: nameById.get(e.patient_id) ?? "Paciente",
+    subtitle: `Evolução de ${formatDateOnlyBR(e.evolution_date)}`,
+  }));
 
   const rows: Row[] = [
     ...((certs.data ?? []) as Certificate[]).map((c) => ({
@@ -72,6 +96,7 @@ export default async function MobileDocs({ searchParams }: { searchParams: { fil
   return (
     <main className={s.page}>
       <h1 className={s.pageTitle}>Documentos</h1>
+      {batchItems.length > 0 && <BatchSignPanel clinicId={clinic.id} items={batchItems} />}
       <div className={s.segmented} style={{ marginBottom: 14 }}>
         <a
           href="/m/docs"

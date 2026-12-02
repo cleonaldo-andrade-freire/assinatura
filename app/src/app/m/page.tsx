@@ -26,6 +26,12 @@ export default async function MobileHome({ searchParams }: { searchParams: { mes
     supabase.from("prescriptions").select("id", { count: "exact", head: true }).eq("clinic_id", clinic.id).in("status", PENDING),
   ]);
   const pendingCount = (certs.count ?? 0) + (rxs.count ?? 0);
+  const { count: evolutionsToSign } = await supabase
+    .from("treatment_evolutions")
+    .select("id", { count: "exact", head: true })
+    .eq("clinic_id", clinic.id)
+    .eq("signature_status", "assinada")
+    .eq("dentist_signature_status", "nao_assinada");
 
   // Próximo paciente de hoje (ou o que está em atendimento agora).
   const { toIso } = brDayRangeUtc(brDateOnly());
@@ -60,6 +66,21 @@ export default async function MobileHome({ searchParams }: { searchParams: { mes
       )}
 
       <FinanceCards finance={current} previous={previous} isCurrentMonth={month === brDateOnly().slice(0, 7)} />
+
+      {(evolutionsToSign ?? 0) > 0 && (
+        <a href="/m/docs" className={s.alertCard}>
+          <span style={{ fontSize: 26 }}>🦷</span>
+          <span style={{ flex: 1 }}>
+            <strong style={{ display: "block" }}>
+              {evolutionsToSign} evolu{evolutionsToSign === 1 ? "ção" : "ções"} para você assinar
+            </strong>
+            <span className={s.cardHint} style={{ margin: 0 }}>
+              Toque para assinar todas pelo PC de casa
+            </span>
+          </span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
 
       {pendingCount > 0 && (
         <a href="/m/docs?filtro=pendentes" className={s.alertCard}>

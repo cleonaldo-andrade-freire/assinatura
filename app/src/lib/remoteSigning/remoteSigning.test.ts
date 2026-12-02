@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { signRequest, verifyRequest } from "./hmac";
-import { APPROVAL_TIMEOUT_MS, PICKUP_TIMEOUT_MS, expiryReason, isAgentOnline, normalizeOtpCode } from "./state";
+import { APPROVAL_TIMEOUT_MS, PICKUP_TIMEOUT_MS, QUEUE_TIMEOUT_MS, expiryReason, isAgentOnline, normalizeOtpCode } from "./state";
 
 describe("código e-Token", () => {
   it("aceita só dígitos, tolerando espaço de quem cola", () => {
@@ -61,9 +61,15 @@ describe("prazos dos pedidos", () => {
   const now = new Date(NOW);
   const ago = (ms: number) => new Date(NOW - ms).toISOString();
 
-  it("pedido não buscado pelo PC expira depois do prazo de coleta", () => {
+  it("pedido não buscado pelo PC expira depois do prazo de coleta (PC offline)", () => {
     expect(expiryReason({ status: "pendente", created_at: ago(PICKUP_TIMEOUT_MS - 1000), claimed_at: null }, now)).toBeNull();
     expect(expiryReason({ status: "pendente", created_at: ago(PICKUP_TIMEOUT_MS + 1000), claimed_at: null }, now)).toMatch(/PC de casa/);
+  });
+
+  it("com o PC online, pedido na fila do lote espera a vez (até 15 min)", () => {
+    const queued = { status: "pendente" as const, created_at: ago(PICKUP_TIMEOUT_MS * 3), claimed_at: null };
+    expect(expiryReason(queued, now, true)).toBeNull();
+    expect(expiryReason({ ...queued, created_at: ago(QUEUE_TIMEOUT_MS + 1000) }, now, true)).toMatch(/PC de casa/);
   });
 
   it("aprovação no app Certisign expira contando a partir da coleta", () => {

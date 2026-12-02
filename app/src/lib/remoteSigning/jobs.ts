@@ -2,13 +2,24 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { issuePrescription, finishPrescriptionExternalSignature } from "@/lib/prescriptions";
 import { issueCertificate, finishCertificateExternalSignature } from "@/lib/certificates";
+import { issueEvolutionDentistSignature, finishEvolutionDentistSignature } from "@/lib/evolutionDentistSignature";
 import { expiryReason, isAgentOnline, type RemoteSignJob, type RemoteDocumentType } from "./state";
 
 export * from "./state";
 
-const DOC_TABLE: Record<RemoteDocumentType, "prescriptions" | "certificates"> = {
+/** Atestado/receituário têm `status` próprio; a evolução usa `dentist_signature_status`. */
+const DOC_TABLE: Record<RemoteDocumentType, "prescriptions" | "certificates" | "treatment_evolutions"> = {
   prescription: "prescriptions",
   certificate: "certificates",
+  evolution: "treatment_evolutions",
+};
+
+/** Mensagens dos erros de lib/evolutionDentistSignature.ts. */
+const EVOLUTION_ERRORS: Record<string, string> = {
+  already_signed: "Esta evolução já foi assinada pela dentista.",
+  patient_not_signed: "O paciente ainda não assinou esta evolução.",
+  dentist_not_configured: "Cadastre o nome e o CRO da dentista em Configurações.",
+  provider_not_supported_for_evolutions: "O provedor de assinatura não suporta evoluções.",
 };
 
 /** Status de documento a partir dos quais dá pra pedir assinatura remota. */
@@ -49,6 +60,8 @@ export async function getAgentStatus(supabase: SupabaseClient, clinicId: string)
 
 /** Volta o documento pro status de antes do pedido, se ele ficou preso no meio do caminho. */
 async function revertDocument(supabase: SupabaseClient, job: RemoteSignJob) {
+  // A evolução não muda de status ao preparar a assinatura — nada a desfazer.
+  if (job.document_type === "evolution") return;
   await supabase
     .from(DOC_TABLE[job.document_type])
     .update({ status: job.previous_document_status })
@@ -78,8 +91,10 @@ export async function expireStaleJobs(supabase: SupabaseClient, clinicId: string
     .select("*")
     .eq("clinic_id", clinicId)
     .in("status", ["pendente", "aguardando_aprovacao"]);
-  for (const job of (data ?? []) as RemoteSignJob[]) {
-    const reason = expiryReason(job, now);
+  if (!data?.length) return;
+  const { online } = await getAgentStatus(supabase, clinicId);
+  for (const job of data as RemoteSignJob[]) {
+    const reason = expiryReason(job, now, online);
     if (reason) await finishJob(supabase, job, "expirado", reason);
   }
 }
@@ -100,12 +115,36 @@ export async function createRemoteSignJob(
   const supabase = createSupabaseAdminClient();
   await expireStaleJobs(supabase, clinicId);
 
-  const { data: doc } = await supabase
-    .from(DOC_TABLE[documentType])
-    .select("id, status")
-    .eq("id", documentId)
-    .eq("clinic_id", clinicId)
-    .maybeSingle();
+  let doc: { id: string; status: string } | null = null;
+  if (documentType === "evolution") {
+    const { data: ev } = await supabase
+      .from("treatment_evolutions")
+      .select("id, dentist_signature_status")
+      .eq("id", documentId)
+      .eq("clinic_id", clinicId)
+      .maybeSingle();
+    if (ev) {
+      // A contra-assinatura da dentista só existe depois da assinatura do paciente.
+      const { data: patientSig } = await supabase
+        .from("treatment_evolution_signatures")
+        .select("id")
+        .eq("treatment_evolution_id", documentId)
+        .maybeSingle();
+      // Mapeia pra régua dos outros documentos: "pendente_assinatura" = dá pra assinar.
+      doc = {
+        id: ev.id,
+        status: ev.dentist_signature_status === "assinada" ? "assinada" : patientSig ? "pendente_assinatura" : "aguardando_paciente",
+      };
+    }
+  } else {
+    const { data } = await supabase
+      .from(DOC_TABLE[documentType])
+      .select("id, status")
+      .eq("id", documentId)
+      .eq("clinic_id", clinicId)
+      .maybeSingle();
+    doc = data as { id: string; status: string } | null;
+  }
   if (!doc) throw new RemoteSigningError("not_found", "Documento não encontrado.");
 
   // Já existe um pedido em andamento pra este documento? Devolve o mesmo.
@@ -119,7 +158,12 @@ export async function createRemoteSignJob(
   if (active) return active as RemoteSignJob;
 
   if (!SIGNABLE_DOCUMENT_STATUSES.includes(doc.status)) {
-    throw new RemoteSigningError("not_signable", "Este documento não está pendente de assinatura.");
+    throw new RemoteSigningError(
+      "not_signable",
+      doc.status === "aguardando_paciente"
+        ? "O paciente ainda não assinou esta evolução."
+        : "Este documento não está pendente de assinatura."
+    );
   }
 
   const agent = await getAgentStatus(supabase, clinicId);
@@ -198,13 +242,27 @@ export async function pollForAgent(
   const job = claimed as RemoteSignJob;
 
   try {
-    const issued: any =
-      job.document_type === "prescription"
-        ? await issuePrescription(job.document_id, agent.certChainPem)
-        : await issueCertificate(job.document_id, agent.certChainPem);
-    const external = issued?._externalSigning as { hashToSignBase64: string; signatureSessionId: string } | undefined;
+    let external: { hashToSignBase64: string; signatureSessionId: string } | undefined;
+    if (job.document_type === "evolution") {
+      const issued = await issueEvolutionDentistSignature(clinicId, job.document_id, agent.certChainPem);
+      if (!issued.ok) {
+        await finishJob(supabase, job, "erro", EVOLUTION_ERRORS[issued.error] ?? issued.error);
+        return null;
+      }
+      external = "externalSigning" in issued ? issued.externalSigning : undefined;
+    } else {
+      const issued: any =
+        job.document_type === "prescription"
+          ? await issuePrescription(job.document_id, agent.certChainPem)
+          : await issueCertificate(job.document_id, agent.certChainPem);
+      external = issued?._externalSigning;
+      if (!external) {
+        await finishJob(supabase, job, "erro", issued?.signature_error || "O sistema não conseguiu preparar o documento para assinatura.");
+        return null;
+      }
+    }
     if (!external) {
-      await finishJob(supabase, job, "erro", issued?.signature_error || "O sistema não conseguiu preparar o documento para assinatura.");
+      await finishJob(supabase, job, "erro", "O sistema não conseguiu preparar o documento para assinatura.");
       return null;
     }
     await supabase
@@ -249,12 +307,13 @@ export async function completeForAgent(clinicId: string, jobId: string, result: 
   // assinatura continua guardada. Só não sobrescreve um documento que já foi
   // assinado por outro caminho (ex.: no notebook do consultório).
   if (job.status === "assinado") return job;
-  const { data: doc } = await supabase
-    .from(DOC_TABLE[job.document_type])
-    .select("status")
-    .eq("id", job.document_id)
-    .maybeSingle();
-  if (doc?.status === "assinado") {
+  const alreadySigned =
+    job.document_type === "evolution"
+      ? (await supabase.from("treatment_evolutions").select("dentist_signature_status").eq("id", job.document_id).maybeSingle()).data
+          ?.dentist_signature_status === "assinada"
+      : (await supabase.from(DOC_TABLE[job.document_type]).select("status").eq("id", job.document_id).maybeSingle()).data?.status ===
+        "assinado";
+  if (alreadySigned) {
     await supabase
       .from("remote_sign_jobs")
       .update({ status: "erro", error_message: "Documento já tinha sido assinado por outro caminho.", finished_at: new Date().toISOString() })
@@ -263,10 +322,18 @@ export async function completeForAgent(clinicId: string, jobId: string, result: 
   }
 
   try {
-    const finished: any =
-      job.document_type === "prescription"
-        ? await finishPrescriptionExternalSignature(job.document_id, job.signature_session_id, result.signatureBase64)
-        : await finishCertificateExternalSignature(job.document_id, job.signature_session_id, result.signatureBase64);
+    let finished: any;
+    if (job.document_type === "evolution") {
+      const done = await finishEvolutionDentistSignature(clinicId, job.document_id, job.signature_session_id, result.signatureBase64);
+      if (!done.ok) throw new Error(EVOLUTION_ERRORS[done.error] ?? done.error);
+      const { data: ev } = await supabase.from("treatment_evolutions").select("dentist_pdf_sha256").eq("id", job.document_id).maybeSingle();
+      finished = { sha256: ev?.dentist_pdf_sha256 ?? null };
+    } else {
+      finished =
+        job.document_type === "prescription"
+          ? await finishPrescriptionExternalSignature(job.document_id, job.signature_session_id, result.signatureBase64)
+          : await finishCertificateExternalSignature(job.document_id, job.signature_session_id, result.signatureBase64);
+    }
     await supabase
       .from("remote_sign_jobs")
       .update({

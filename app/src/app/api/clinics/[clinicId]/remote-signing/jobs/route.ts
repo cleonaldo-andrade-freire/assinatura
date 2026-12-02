@@ -7,7 +7,7 @@ import { RemoteSigningError, createRemoteSignJob } from "@/lib/remoteSigning/job
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  documentType: z.enum(["prescription", "certificate"]),
+  documentType: z.enum(["prescription", "certificate", "evolution"]),
   documentId: z.string().uuid(),
 });
 

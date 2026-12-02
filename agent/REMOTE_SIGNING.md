@@ -64,7 +64,7 @@ A janela é um diálogo padrão do Windows criado **dentro do processo do agente
 
 ## Instalação passo a passo
 
-1. **Banco de dados:** no Supabase, abra o SQL Editor e rode `app/supabase/079_remote_signing.sql` e depois `080_remote_signing_etoken.sql`.
+1. **Banco de dados:** no Supabase, abra o SQL Editor e rode `app/supabase/079_remote_signing.sql` e depois `080_remote_signing_etoken.sql` e `081_remote_signing_evolutions.sql`.
 2. **ID da clínica:** no SQL Editor, rode `select id, name from clinics;` e copie o `id` da clínica.
 3. **PC de casa:**
    1. Instale e faça login no **Certisign Desktop** com o usuário do Windows que vai ficar logado.
@@ -128,7 +128,7 @@ Para desligar o modo PC de casa sem desinstalar, ponha `"REMOTE_SIGNING_ENABLED"
 - Até cerca de 10 s para o PC pegar o pedido. O prazo é de 90 s para o PC pegar o pedido e de 3 min para digitar o código e-Token.
 - Cada assinatura pede um código e-Token novo. É a segunda verificação da Certisign e não dá para evitar com o Certisign Desktop. Para "tocar e assinar" sem código, o caminho é a API de assinatura em nuvem (Certillion/RemoteID, com sessão de até 24h).
 - O preenchimento automático depende do layout atual da janela do Certisign Desktop. Se uma atualização mudar a janela, o pedido expira sem estragar nada até o agente ser ajustado.
-- Por enquanto vale só para **receituário e atestado**. Anamnese e evolução continuam só no PC.
+- Vale para **receituário, atestado e a contra-assinatura da dentista nas evoluções** (em lote, em Documentos no app: um código e-Token costuma valer para a sequência inteira). A evolução só pode ser assinada pela dentista depois que o paciente assina. A contra-assinatura de anamnese continua só no PC.
 - O status no iPhone é atualizado por polling, não por notificação push.
 - Não foi possível testar daqui o preenchimento com o PIN e o código reais, nem o comportamento da Certisign com código errado. A detecção da janela e o cancelamento por mensagem foram testados nesta máquina em 2026-12-02; o cancelamento devolve "A ação foi cancelada pelo usuário" (0x80090036).
 
