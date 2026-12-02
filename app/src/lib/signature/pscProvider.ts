@@ -52,7 +52,7 @@ export const pscProvider: SignatureProvider = {
       const lines = [
         "ASSINADO DIGITALMENTE — CERTIFICADO EM NUVEM (ICP-BRASIL)",
         `${request.signerName} — ${request.signerDocument}`,
-        `Data/Hora: ${new Date(signedAt).toLocaleString("pt-BR")}`,
+        `Data/Hora: ${new Date(signedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (horário de Brasília)`,
       ];
       let textY = boxY + boxHeight - 16;
       lines.forEach((line, i) => {

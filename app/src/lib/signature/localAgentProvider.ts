@@ -42,7 +42,7 @@ export class LocalAgentProvider implements SignatureProvider {
     const lines = [
       "ASSINADO DIGITALMENTE — CERTIFICADO LOCAL (ICP-BRASIL)",
       `${request.signerName} — ${request.signerDocument}`,
-      `Data/Hora: ${signingTime.toLocaleString("pt-BR")}`,
+      `Data/Hora: ${signingTime.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} (horário de Brasília)`,
     ];
     let textY = boxY + boxHeight - 16;
     lines.forEach((line, i) => {

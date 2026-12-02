@@ -45,7 +45,7 @@ export const mockProvider: SignatureProvider = {
       const lines = [
         "ASSINATURA DIGITAL SIMULADA — SEM VALIDADE JURÍDICA, AGUARDANDO CERTIFICADO A3",
         `${request.signerName} — ${request.signerDocument}`,
-        `ID simulado: ${providerDocumentId}  •  ${new Date(signedAt).toLocaleString("pt-BR")}`,
+        `ID simulado: ${providerDocumentId}  •  ${new Date(signedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`,
       ];
       let textY = boxY + boxHeight - 16;
       lines.forEach((line, i) => {
