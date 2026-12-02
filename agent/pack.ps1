@@ -39,6 +39,9 @@ try {
     Copy-Item -Path (Join-Path $installerDir "Instalar.bat") -Destination $stagingDir
     Copy-Item -Path (Join-Path $installerDir "Desinstalar.bat") -Destination $stagingDir
     Copy-Item -Path (Join-Path $installerDir "uninstall.ps1") -Destination $stagingDir
+    # Só usados no PC de casa (assinatura pelo iPhone) — ver REMOTE_SIGNING.md.
+    Copy-Item -Path (Join-Path $installerDir "setup-pc-casa.ps1") -Destination $stagingDir
+    Copy-Item -Path (Join-Path $installerDir "watchdog.ps1") -Destination $stagingDir
 
     $zipPath = Join-Path $distDir "AssinaturaDigitalAgent.zip"
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force }

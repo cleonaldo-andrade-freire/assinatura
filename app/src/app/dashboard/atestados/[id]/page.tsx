@@ -12,6 +12,7 @@ import { formatValidationCode } from "@/lib/validationCode";
 import type { Certificate } from "@/lib/database.types";
 import { isRealSignatureProvider, signatureProviderLabel } from "@/lib/signature/providerLabel";
 import { PrintShareButton } from "@/components/mobile/PrintShareButton";
+import { RemoteSignPanel } from "@/components/RemoteSignPanel";
 import styles from "@/styles/shell.module.css";
 
 function detailRow(label: string, value: React.ReactNode) {
@@ -95,6 +96,15 @@ export default async function CertificateDetailPage({ params }: { params: { id: 
           <p className={styles.panelHeaderTitle}>Assinatura</p>
         </div>
         <div className={styles.panelBody}>
+          {(c.status === "pendente_assinatura" || c.status === "falha") && (
+            <RemoteSignPanel
+              clinicId={clinic.id}
+              documentType="certificate"
+              documentId={c.id}
+              downloadUrl={`/api/certificates/download/${c.id}`}
+              fileName={`atestado-${c.patient_name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${c.id.slice(0, 8)}.pdf`}
+            />
+          )}
           {c.status === "pendente_assinatura" ? (
             <div
               style={{

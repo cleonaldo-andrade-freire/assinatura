@@ -17,6 +17,11 @@ if ($running) {
 Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "AssinaturaDigitalAgent" -ErrorAction SilentlyContinue
 Write-Host "Autostart removido."
 
+# Modo PC de casa (se tiver sido configurado pelo setup-pc-casa.ps1).
+Unregister-ScheduledTask -TaskName "AssinaturaDigitalAgent-Watchdog" -Confirm:$false -ErrorAction SilentlyContinue
+[Environment]::SetEnvironmentVariable("ASSINATURA_REMOTE_SIGNING_SECRET", $null, "User")
+Write-Host "Watchdog e segredo da assinatura remota removidos (se existiam)."
+
 $startMenu = [Environment]::GetFolderPath("StartMenu")
 $shortcutPath = Join-Path $startMenu "Assinatura Digital Agent.lnk"
 Remove-Item -Path $shortcutPath -Force -ErrorAction SilentlyContinue

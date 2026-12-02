@@ -11,6 +11,7 @@ namespace Agent;
 internal static class Program
 {
     private const int Port = 52310;
+    private const string AgentVersion = "1.3.0";
     private const string AutoStartRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AutoStartValueName = "AssinaturaDigitalAgent";
     private const string AllowedOriginsKey = "AGENT_ALLOWED_ORIGINS";
@@ -56,9 +57,16 @@ internal static class Program
             return;
         }
 
+        // Modo "PC de casa" (assinatura pelo iPhone) — só liga se configurado
+        // no appsettings.json; senão o agente segue exatamente como antes.
+        using var remoteCts = new CancellationTokenSource();
+        RemoteSigningWorker.TryCreate(app.Configuration, app.Services.GetRequiredService<ICertificateProvider>(), AgentVersion)
+            ?.Start(remoteCts.Token);
+
         using var trayIcon = CreateTrayIcon();
         Application.Run();
 
+        remoteCts.Cancel();
         app.StopAsync().GetAwaiter().GetResult();
     }
 
@@ -169,12 +177,16 @@ internal static class Program
             var origin = context.Request.Headers.Origin.ToString();
             return Results.Json(new
             {
-                agentVersion = "1.2.0",
+                agentVersion = AgentVersion,
                 protocolVersion = 1,
                 os = "windows",
                 providers = new[] { "windows-store" },
                 // null quando chamado sem Origin (ex.: aberto direto numa aba).
                 originAllowed = string.IsNullOrEmpty(origin) ? (bool?)null : AllowedOrigins.ContainsKey(origin),
+                // Usado pelo watchdog do PC de casa (só status, nada sensível).
+                remoteSigning = RemoteSigningWorker.Enabled
+                    ? new { status = RemoteSigningWorker.LastStatus, lastContactUtc = RemoteSigningWorker.LastContactUtc }
+                    : null,
             });
         });
 
@@ -213,7 +225,17 @@ internal static class Program
     private static NotifyIcon CreateTrayIcon()
     {
         var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem($"Rodando em localhost:{Port}") { Enabled = false });
+        menu.Items.Add(new ToolStripMenuItem($"Rodando em localhost:{Port} — v{AgentVersion}") { Enabled = false });
+        if (RemoteSigningWorker.Enabled)
+        {
+            var remoteItem = new ToolStripMenuItem { Enabled = false };
+            void RefreshRemote() => remoteItem.Text =
+                $"PC de casa: {RemoteSigningWorker.LastStatus}" +
+                (RemoteSigningWorker.LastContactUtc is { } t ? $" (contato {t.ToLocalTime():HH:mm:ss})" : "");
+            RefreshRemote();
+            menu.Opening += (_, _) => RefreshRemote();
+            menu.Items.Add(remoteItem);
+        }
         menu.Items.Add(new ToolStripSeparator());
 
         // Reconstruídos a cada abertura do menu — refletem as origens

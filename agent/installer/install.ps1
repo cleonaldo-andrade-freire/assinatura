@@ -72,7 +72,19 @@ if ($ProductionUrl) {
 }
 $originsValue = $origins -join ","
 
-@{ AGENT_ALLOWED_ORIGINS = $originsValue } | ConvertTo-Json | Set-Content -Path $settingsPath -Encoding UTF8
+# Preserva as outras chaves de um appsettings.json existente (ex.: a
+# configuracao da assinatura remota feita pelo setup-pc-casa.ps1) -- antes o
+# arquivo era reescrito inteiro e uma atualizacao do agente desligava o
+# modo PC de casa sem aviso.
+$settings = [ordered]@{}
+if (Test-Path $settingsPath) {
+    try {
+        $existing = Get-Content $settingsPath -Raw | ConvertFrom-Json
+        foreach ($p in $existing.PSObject.Properties) { $settings[$p.Name] = $p.Value }
+    } catch { }
+}
+$settings["AGENT_ALLOWED_ORIGINS"] = $originsValue
+$settings | ConvertTo-Json | Set-Content -Path $settingsPath -Encoding UTF8
 Write-Host "Origem(ns) permitida(s): $originsValue"
 
 # 4. Autostart com o Windows (pode ser desligado depois pelo icone na bandeja)
