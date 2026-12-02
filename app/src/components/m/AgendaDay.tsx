@@ -168,6 +168,29 @@ function AppointmentActions({
     }
   }
 
+  /** Marca "em atendimento" (a recepção vê no computador) e abre a tela do atendimento. */
+  async function startAttendance() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/clinics/${clinicId}/appointments/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "em_atendimento" }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(data?.message || "Não deu certo. Tente de novo.");
+        setBusy(false);
+        return;
+      }
+      window.location.href = `/m/atendimento/${a.id}`;
+    } catch {
+      setError("Sem conexão. Tente de novo.");
+      setBusy(false);
+    }
+  }
+
   const phoneDigits = a.patient_phone?.replace(/\D/g, "") ?? "";
   const emitHref = (tipo: string) => `/m/emitir?tipo=${tipo}&agendamento=${a.id}`;
 
@@ -195,7 +218,7 @@ function AppointmentActions({
             <div className={s.actionGrid}>
               {(a.status === "agendado" || a.status === "confirmado") && (
                 <>
-                  <button type="button" className={`${s.actionBtn} ${s.actionBtnPrimary}`} disabled={busy} onClick={() => patch({ status: "em_atendimento" })}>
+                  <button type="button" className={`${s.actionBtn} ${s.actionBtnPrimary}`} disabled={busy} onClick={startAttendance}>
                     ▶ Iniciar atendimento
                   </button>
                   <button type="button" className={s.actionBtn} disabled={busy} onClick={() => patch({ status: "atendido" })}>
@@ -207,9 +230,14 @@ function AppointmentActions({
                 </>
               )}
               {a.status === "em_atendimento" && (
-                <button type="button" className={`${s.actionBtn} ${s.actionBtnPrimary}`} disabled={busy} onClick={() => patch({ status: "atendido" })}>
-                  ✓ Atendido
-                </button>
+                <>
+                  <a href={`/m/atendimento/${a.id}`} className={`${s.actionBtn} ${s.actionBtnPrimary}`}>
+                    ▶ Continuar atendimento
+                  </a>
+                  <button type="button" className={s.actionBtn} disabled={busy} onClick={() => patch({ status: "atendido" })}>
+                    ✓ Atendido (sem registrar)
+                  </button>
+                </>
               )}
               {(a.status === "atendido" || a.status === "faltou") && (
                 <button type="button" className={s.actionBtn} disabled={busy} onClick={() => patch({ status: "agendado" })}>

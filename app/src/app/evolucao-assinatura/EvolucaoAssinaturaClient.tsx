@@ -49,6 +49,9 @@ type Step = "loading" | "not-found" | "terminal" | "identify" | "verifying" | "r
 export function EvolucaoAssinaturaClient() {
   const params = useSearchParams();
   const token = params.get("token") || "";
+  // Só caminhos do próprio app do celular — nunca um endereço externo.
+  const voltar = params.get("voltar") || "";
+  const returnTo = /^\/m(\/[\w\-/?=&%.]*)?$/.test(voltar) ? voltar : null;
 
   const [step, setStep] = useState<Step>("loading");
   const [statusData, setStatusData] = useState<StatusResponse | null>(null);
@@ -226,6 +229,27 @@ export function EvolucaoAssinaturaClient() {
           {doc?.clinicName || statusData?.clinicName || "Clínica"}
         </span>
       </header>
+
+      {/* Assinatura presencial aberta pelo app do celular da dentista: o app
+          instalado na tela inicial não tem botão de voltar do navegador. */}
+      {returnTo && (
+        <a
+          href={returnTo}
+          style={{
+            display: "block",
+            textAlign: "center",
+            margin: "0 0 12px",
+            padding: "12px 14px",
+            borderRadius: "var(--radius-sm)",
+            background: "var(--brand-deep)",
+            color: "#fff",
+            fontWeight: 700,
+            textDecoration: "none",
+          }}
+        >
+          {step === "success" || (step === "terminal" && statusData?.status === "assinada") ? "✓ Concluído — voltar ao app" : "‹ Voltar ao app"}
+        </a>
+      )}
 
       {step === "loading" && (
         <div className="card" style={{ textAlign: "center", padding: "48px 20px", color: "var(--ink-soft)" }}>

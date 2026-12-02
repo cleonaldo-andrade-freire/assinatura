@@ -74,9 +74,16 @@ export async function buildEvolutionSnapshot(
 export async function requestEvolutionSignature(
   clinicId: string,
   evolutionId: string,
-  options?: { isFollowup?: boolean; reuseFrozenSnapshot?: boolean }
-): Promise<{ ok: true } | { ok: false; error: string }> {
+  options?: {
+    isFollowup?: boolean;
+    reuseFrozenSnapshot?: boolean;
+    /** false = assinatura PRESENCIAL (o paciente assina no celular da dentista):
+     * gera o link mas não manda nada pelo WhatsApp. Padrão: true. */
+    sendWhatsApp?: boolean;
+  }
+): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
   const isFollowup = options?.isFollowup ?? false;
+  const sendWhatsApp = options?.sendWhatsApp ?? true;
   const supabase = createSupabaseAdminClient();
 
   const { data: evolutionData } = await supabase.from("treatment_evolutions").select("*").eq("id", evolutionId).eq("clinic_id", clinicId).maybeSingle();
@@ -141,8 +148,9 @@ export async function requestEvolutionSignature(
     documentId: evolutionId,
     eventType: isFollowup ? "lembrete_automatico" : "solicitacao_criada",
     actor: isFollowup ? "system" : "dentist",
-    payload: { content_hash: contentHash },
+    payload: sendWhatsApp ? { content_hash: contentHash } : { content_hash: contentHash, presencial: true },
   });
+  if (!sendWhatsApp) return { ok: true, token: refreshed.signature_token as string };
 
   const link = `${process.env.NEXT_PUBLIC_APP_URL}/evolucao-assinatura/${refreshed.signature_token}`;
   const message = isFollowup
@@ -161,7 +169,7 @@ export async function requestEvolutionSignature(
     await appendSignatureEvent(supabase, { clinicId, documentType: "treatment_evolution", documentId: evolutionId, eventType: "whatsapp_falha", actor: "system" });
   }
 
-  return { ok: true };
+  return { ok: true, token: refreshed.signature_token as string };
 }
 
 // ============================================================
