@@ -18,6 +18,16 @@ export interface RemoteSignJob {
   created_at: string;
   claimed_at: string | null;
   finished_at: string | null;
+  needs_code: boolean;
+  code_requested_at: string | null;
+  otp_code: string | null;
+  code_message: string | null;
+}
+
+/** Código e-Token do app Certisign: só dígitos (aceita colar com espaço). */
+export function normalizeOtpCode(raw: string): string | null {
+  const digits = raw.replace(/\s+/g, "");
+  return /^\d{4,10}$/.test(digits) ? digits : null;
 }
 
 /** O agente consulta a cada ~10 s; sem notícia há 45 s = offline. */
@@ -45,7 +55,7 @@ export function expiryReason(
     job.status === "aguardando_aprovacao" &&
     t - new Date(job.claimed_at ?? job.created_at).getTime() > APPROVAL_TIMEOUT_MS
   ) {
-    return "A aprovação no app Certisign não chegou a tempo.";
+    return "O código e-Token não chegou a tempo.";
   }
   return null;
 }

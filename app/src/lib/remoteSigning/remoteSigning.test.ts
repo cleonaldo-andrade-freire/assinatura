@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { signRequest, verifyRequest } from "./hmac";
-import { APPROVAL_TIMEOUT_MS, PICKUP_TIMEOUT_MS, expiryReason, isAgentOnline } from "./state";
+import { APPROVAL_TIMEOUT_MS, PICKUP_TIMEOUT_MS, expiryReason, isAgentOnline, normalizeOtpCode } from "./state";
+
+describe("código e-Token", () => {
+  it("aceita só dígitos, tolerando espaço de quem cola", () => {
+    expect(normalizeOtpCode("123456")).toBe("123456");
+    expect(normalizeOtpCode(" 123 456 ")).toBe("123456");
+    expect(normalizeOtpCode("12a456")).toBeNull();
+    expect(normalizeOtpCode("12")).toBeNull();
+    expect(normalizeOtpCode("1".repeat(11))).toBeNull();
+  });
+});
 
 const SECRET = "s".repeat(48);
 const NOW = Date.parse("2026-12-02T12:00:00Z");
@@ -61,7 +71,7 @@ describe("prazos dos pedidos", () => {
     expect(expiryReason({ status: "aguardando_aprovacao", created_at: created, claimed_at: ago(60_000) }, now)).toBeNull();
     expect(
       expiryReason({ status: "aguardando_aprovacao", created_at: created, claimed_at: ago(APPROVAL_TIMEOUT_MS + 1000) }, now)
-    ).toMatch(/Certisign/);
+    ).toMatch(/e-Token/);
   });
 
   it("pedido já terminado nunca expira", () => {

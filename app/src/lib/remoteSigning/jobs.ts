@@ -64,7 +64,7 @@ async function finishJob(
 ) {
   const { data } = await supabase
     .from("remote_sign_jobs")
-    .update({ status, error_message: errorMessage, finished_at: new Date().toISOString() })
+    .update({ status, error_message: errorMessage, otp_code: null, finished_at: new Date().toISOString() })
     .eq("id", job.id)
     .in("status", ["pendente", "aguardando_aprovacao"])
     .select("id");
@@ -272,6 +272,7 @@ export async function completeForAgent(clinicId: string, jobId: string, result: 
       .update({
         status: "assinado",
         error_message: null,
+        otp_code: null,
         signed_pdf_sha256: finished?.sha256 ?? null,
         finished_at: new Date().toISOString(),
       })
@@ -279,11 +280,72 @@ export async function completeForAgent(clinicId: string, jobId: string, result: 
   } catch (err) {
     await supabase
       .from("remote_sign_jobs")
-      .update({ status: "erro", error_message: `Falha ao finalizar o PDF: ${(err as Error).message}`, finished_at: new Date().toISOString() })
+      .update({
+        status: "erro",
+        error_message: `Falha ao finalizar o PDF: ${(err as Error).message}`,
+        otp_code: null,
+        finished_at: new Date().toISOString(),
+      })
       .eq("id", job.id);
     await revertDocument(supabase, job);
   }
   return getRemoteSignJob(clinicId, jobId);
+}
+
+/**
+ * Agente → sistema enquanto a janela de PIN está aberta no PC: marca que o
+ * iPhone precisa pedir o código e-Token e, se a dentista já digitou, entrega
+ * o código UMA vez (apagando do banco na mesma operação).
+ */
+export async function exchangeCodeForAgent(
+  clinicId: string,
+  jobId: string,
+  state: "waiting_code" | "code_rejected" | "no_pin",
+  message: string
+): Promise<string | null> {
+  const supabase = createSupabaseAdminClient();
+  const { data } = await supabase
+    .from("remote_sign_jobs")
+    .select("id, status, otp_code, code_requested_at")
+    .eq("id", jobId)
+    .eq("clinic_id", clinicId)
+    .maybeSingle();
+  if (!data || data.status !== "aguardando_aprovacao") return null;
+
+  const patch: Record<string, unknown> = { needs_code: true };
+  if (!data.code_requested_at) patch.code_requested_at = new Date().toISOString();
+  if (state === "code_rejected") {
+    patch.otp_code = null;
+    patch.code_message = message
+      ? `Código não aceito pela Certisign (${message}). Digite o código novo do app.`
+      : "Código não aceito pela Certisign. Digite o código novo do app.";
+  } else if (state === "no_pin") {
+    patch.code_message = "O PIN do certificado não está configurado no PC de casa.";
+  }
+  await supabase.from("remote_sign_jobs").update(patch).eq("id", jobId);
+
+  if (state !== "waiting_code" || !data.otp_code) return null;
+  // Consome o código só se ainda for o mesmo (entrega única).
+  const { data: consumed } = await supabase
+    .from("remote_sign_jobs")
+    .update({ otp_code: null })
+    .eq("id", jobId)
+    .eq("otp_code", data.otp_code)
+    .select("id");
+  return consumed?.length ? (data.otp_code as string) : null;
+}
+
+/** iPhone → sistema: guarda o código e-Token pro agente buscar. */
+export async function submitOtpCode(clinicId: string, jobId: string, code: string): Promise<boolean> {
+  const supabase = createSupabaseAdminClient();
+  const { data } = await supabase
+    .from("remote_sign_jobs")
+    .update({ otp_code: code, code_message: null })
+    .eq("id", jobId)
+    .eq("clinic_id", clinicId)
+    .eq("status", "aguardando_aprovacao")
+    .select("id");
+  return !!data?.length;
 }
 
 /** Anti-replay: grava o nonce; se já existia, a requisição é repetida. */

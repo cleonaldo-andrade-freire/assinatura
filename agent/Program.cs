@@ -11,7 +11,7 @@ namespace Agent;
 internal static class Program
 {
     private const int Port = 52310;
-    private const string AgentVersion = "1.3.0";
+    private const string AgentVersion = "1.3.1";
     private const string AutoStartRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AutoStartValueName = "AssinaturaDigitalAgent";
     private const string AllowedOriginsKey = "AGENT_ALLOWED_ORIGINS";
@@ -235,6 +235,15 @@ internal static class Program
             RefreshRemote();
             menu.Opening += (_, _) => RefreshRemote();
             menu.Items.Add(remoteItem);
+
+            var pinItem = new ToolStripMenuItem();
+            void RefreshPin() => pinItem.Text = PinStore.IsConfigured
+                ? "Configurar PIN do certificado… (configurado)"
+                : "Configurar PIN do certificado… (FALTA CONFIGURAR)";
+            RefreshPin();
+            menu.Opening += (_, _) => RefreshPin();
+            pinItem.Click += (_, _) => ShowPinSetup();
+            menu.Items.Add(pinItem);
         }
         menu.Items.Add(new ToolStripSeparator());
 
@@ -315,6 +324,71 @@ internal static class Program
             var item = new ToolStripMenuItem($"{origin}  (tentou às {lastSeen:HH:mm})");
             item.Click += (_, _) => ConfirmAndAllowOrigin(origin);
             rejectedItem.DropDownItems.Add(item);
+        }
+    }
+
+    /// <summary>
+    /// Pede o PIN do certificado (duas vezes) e guarda criptografado neste PC
+    /// (PinStore/DPAPI). Usado pelo modo PC de casa pra preencher a janela de
+    /// PIN do Certisign Desktop sem ninguém na frente da máquina.
+    /// </summary>
+    private static void ShowPinSetup()
+    {
+        using var form = new Form
+        {
+            Text = "Agente de Assinatura Digital — PIN do certificado",
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterScreen,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            ClientSize = new Size(440, 230),
+            TopMost = true,
+        };
+        var info = new Label
+        {
+            Text = "Digite o PIN do certificado em nuvem (o mesmo da janela \"Solicitação de PIN\").\n" +
+                   "Ele fica guardado só neste PC, criptografado pelo Windows, e é usado pra assinar\n" +
+                   "pelo iPhone — o código e-Token continua sendo pedido a cada assinatura.",
+            Location = new Point(14, 12),
+            Size = new Size(415, 60),
+        };
+        var pin1 = new TextBox { UseSystemPasswordChar = true, Location = new Point(150, 82), Width = 260 };
+        var pin2 = new TextBox { UseSystemPasswordChar = true, Location = new Point(150, 116), Width = 260 };
+        var ok = new Button { Text = "Salvar", Location = new Point(230, 182), Width = 85, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "Cancelar", Location = new Point(325, 182), Width = 85, DialogResult = DialogResult.Cancel };
+        var remove = new Button { Text = "Apagar PIN", Location = new Point(14, 182), Width = 95, Enabled = PinStore.IsConfigured };
+        remove.Click += (_, _) =>
+        {
+            PinStore.Clear();
+            MessageBox.Show("PIN apagado deste PC.", "Agente de Assinatura Digital");
+            form.DialogResult = DialogResult.Abort;
+        };
+        form.Controls.AddRange(new Control[]
+        {
+            info,
+            new Label { Text = "PIN:", Location = new Point(14, 85), AutoSize = true },
+            pin1,
+            new Label { Text = "Repita o PIN:", Location = new Point(14, 119), AutoSize = true },
+            pin2,
+            ok, cancel, remove,
+        });
+        form.AcceptButton = ok;
+        form.CancelButton = cancel;
+
+        if (form.ShowDialog() != DialogResult.OK) return;
+        if (string.IsNullOrEmpty(pin1.Text) || pin1.Text != pin2.Text)
+        {
+            MessageBox.Show("Os dois PINs não conferem. Nada foi salvo.", "Agente de Assinatura Digital", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        try
+        {
+            PinStore.Save(pin1.Text);
+            MessageBox.Show("PIN salvo neste PC.", "Agente de Assinatura Digital", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Não deu pra salvar o PIN: {ex.Message}", "Agente de Assinatura Digital", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

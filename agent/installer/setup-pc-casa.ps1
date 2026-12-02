@@ -82,9 +82,18 @@ Register-ScheduledTask -TaskName "AssinaturaDigitalAgent-Watchdog" -Action $acti
 Write-Host "Watchdog agendado (tarefa 'AssinaturaDigitalAgent-Watchdog', a cada 5 min)."
 
 # 5. Reinicia o agente pra ler a configuracao nova.
+#    Nunca elevado: rodando como Administrador, o agente subiria com privilegio
+#    alto e o Windows bloquearia o preenchimento da janela de PIN. Quando este
+#    script roda elevado, o agente e aberto pelo explorer (privilegio normal).
 Get-Process -Name "Agent" -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 1
-Start-Process -FilePath $exePath -WorkingDirectory $installDir
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($isAdmin) {
+    Start-Process -FilePath "explorer.exe" -ArgumentList "`"$exePath`""
+} else {
+    Start-Process -FilePath $exePath -WorkingDirectory $installDir
+}
 Write-Host "Agente reiniciado."
 
 Write-Host ""
@@ -97,4 +106,7 @@ if ($generated) {
 Write-Host ""
 Write-Host "Login automatico do Windows (opcional): veja a secao 'Disponibilidade do PC'"
 Write-Host "em agent/REMOTE_SIGNING.md antes de ligar -- tem riscos."
+Write-Host ""
+Write-Host "FALTA 1 PASSO: clique no icone do agente na bandeja > 'Configurar PIN do certificado'" -ForegroundColor Yellow
+Write-Host "e digite o PIN do certificado em nuvem (fica criptografado so neste PC)." -ForegroundColor Yellow
 Write-Host "Pronto. Em ate 1 minuto o menu do icone na bandeja mostra 'PC de casa: online'." -ForegroundColor Green

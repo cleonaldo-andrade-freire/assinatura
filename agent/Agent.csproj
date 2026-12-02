@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.0" />
+    <!-- DPAPI: PIN do certificado guardado criptografado no PC de casa (PinStore). -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <!-- Caso precise usar PKCS#11 no futuro, adicionaria Pkcs11Interop aqui -->
   </ItemGroup>
 

@@ -95,12 +95,20 @@ public sealed class RemoteSigningWorker
             ["certChainPem"] = cert == null ? "" : ToPem(cert.CertificateChainBase64),
             ["certHolder"] = cert?.HolderName ?? "",
             ["certNotAfter"] = cert?.NotAfter.ToString("O"),
-            ["lastError"] = cert == null ? "Nenhum certificado ICP-Brasil visível — Certisign Desktop deslogado?" : _lastError,
+            ["lastError"] = cert == null
+                ? "Nenhum certificado ICP-Brasil visível — Certisign Desktop deslogado?"
+                : !PinStore.IsConfigured
+                    ? "PIN do certificado não configurado no PC de casa (ícone na bandeja → Configurar PIN)."
+                    : _lastError,
         };
 
         using var doc = await SendAsync("/api/remote-signing/agent/poll", payload, ct);
         LastContactUtc = DateTime.UtcNow;
-        LastStatus = cert == null ? "online, mas sem certificado visível (abra o Certisign Desktop)" : "online, aguardando pedidos";
+        LastStatus = cert == null
+            ? "online, mas sem certificado visível (abra o Certisign Desktop)"
+            : !PinStore.IsConfigured
+                ? "online, mas falta configurar o PIN"
+                : "online, aguardando pedidos";
 
         if (cert == null) return;
         if (!doc.RootElement.TryGetProperty("job", out var job) || job.ValueKind != JsonValueKind.Object) return;
@@ -112,29 +120,83 @@ public sealed class RemoteSigningWorker
 
     private async Task ProcessJobAsync(string jobId, string hashBase64, string thumbprint, CancellationToken ct)
     {
-        LastStatus = "aguardando aprovação no app Certisign";
+        LastStatus = "assinando: aguardando o código e-Token do iPhone";
         AuditLog.Write(jobId, $"recebido; hash={hashBase64}");
 
-        Dictionary<string, object?> result;
-        // SignHash bloqueia enquanto o push do Certisign não é aprovado. Não dá
-        // pra cancelar a chamada nativa; depois do prazo o agente desiste e,
-        // se a aprovação chegar tarde, o resultado é descartado.
+        Dictionary<string, object?>? result = null;
+        // SignHash bloqueia enquanto o Certisign Desktop mostra a janela
+        // "Solicitação de PIN" (PIN + e-Token). O agente preenche essa janela
+        // com o PIN guardado neste PC (PinStore) e o código e-Token que a
+        // dentista digita no iPhone (buscado no sistema enquanto a janela
+        // está aberta).
         var signTask = Task.Run(() => _provider.SignHash(thumbprint, hashBase64, "SHA256", "PKCS1"));
-        var finished = await Task.WhenAny(signTask, Task.Delay(ApprovalTimeout, ct));
-        if (finished != signTask)
+        var deadline = DateTime.UtcNow + ApprovalTimeout;
+        DateTime? submittedAt = null;
+        var weCancelled = false;
+
+        while (!signTask.IsCompleted && DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
         {
-            result = new() { ["errorKind"] = "expirado", ["errorMessage"] = "Aprovação não chegou em 3 minutos." };
+            await Task.WhenAny(signTask, Task.Delay(1500, ct));
+            if (signTask.IsCompleted) break;
+
+            var dialog = PinDialog.Find();
+            if (dialog == IntPtr.Zero) continue; // janela ainda não abriu, ou Certisign validando o código
+
+            var pin = PinStore.Load();
+            if (pin == null)
+            {
+                await ReportCodeStateAsync(jobId, "no_pin", "", ct);
+                PinDialog.Cancel(dialog);
+                weCancelled = true;
+                result = new()
+                {
+                    ["errorKind"] = "erro",
+                    ["errorMessage"] = "PIN do certificado não configurado no PC de casa (ícone na bandeja → Configurar PIN).",
+                };
+                break;
+            }
+
+            if (submittedAt is { } at)
+            {
+                // Janela continua (ou voltou) depois de enviar o código: a
+                // Certisign não aceitou — pede um código novo no iPhone.
+                if (DateTime.UtcNow - at < TimeSpan.FromSeconds(4)) continue;
+                submittedAt = null;
+                AuditLog.Write(jobId, "código e-Token não aceito");
+                await ReportCodeStateAsync(jobId, "code_rejected", PinDialog.Message(dialog), ct);
+                continue;
+            }
+
+            var code = await ReportCodeStateAsync(jobId, "waiting_code", "", ct);
+            if (code != null)
+            {
+                PinDialog.Submit(dialog, pin, code);
+                submittedAt = DateTime.UtcNow;
+                AuditLog.Write(jobId, "PIN e código e-Token enviados à janela da Certisign");
+            }
         }
-        else if (signTask.IsFaulted)
+
+        if (result == null && !signTask.IsCompleted)
+        {
+            // Prazo esgotado: fecha a janela pra destravar o SignHash.
+            var dialog = PinDialog.Find();
+            if (dialog != IntPtr.Zero)
+            {
+                PinDialog.Cancel(dialog);
+                weCancelled = true;
+            }
+            result = new() { ["errorKind"] = "expirado", ["errorMessage"] = "O código e-Token não chegou em 3 minutos." };
+        }
+        else if (result == null && signTask.IsFaulted)
         {
             var msg = signTask.Exception?.GetBaseException().Message ?? "erro desconhecido";
-            var refused = msg.Contains("cancel", StringComparison.OrdinalIgnoreCase)
+            var refused = !weCancelled && (msg.Contains("cancel", StringComparison.OrdinalIgnoreCase)
                           || msg.Contains("recus", StringComparison.OrdinalIgnoreCase)
                           || msg.Contains("denied", StringComparison.OrdinalIgnoreCase)
-                          || msg.Contains("negad", StringComparison.OrdinalIgnoreCase);
+                          || msg.Contains("negad", StringComparison.OrdinalIgnoreCase));
             result = new() { ["errorKind"] = refused ? "recusado" : "erro", ["errorMessage"] = msg };
         }
-        else
+        else if (result == null)
         {
             result = new() { ["signatureBase64"] = signTask.Result };
         }
@@ -157,6 +219,28 @@ public sealed class RemoteSigningWorker
                 AuditLog.Write(jobId, $"falha ao entregar resultado (tentativa {attempt}): {ex.GetType().Name}");
                 await Task.Delay(TimeSpan.FromSeconds(5 * attempt), ct);
             }
+        }
+    }
+
+    /// <summary>
+    /// Avisa o sistema do estado da janela de PIN e devolve o código e-Token
+    /// digitado no iPhone, se já houver (o sistema entrega uma vez só e apaga).
+    /// </summary>
+    private async Task<string?> ReportCodeStateAsync(string jobId, string state, string message, CancellationToken ct)
+    {
+        try
+        {
+            using var doc = await SendAsync(
+                $"/api/remote-signing/agent/jobs/{jobId}/code",
+                new Dictionary<string, object?> { ["state"] = state, ["message"] = message },
+                ct);
+            return doc.RootElement.TryGetProperty("otpCode", out var c) && c.ValueKind == JsonValueKind.String
+                ? c.GetString()
+                : null;
+        }
+        catch
+        {
+            return null; // oscilação de rede: tenta de novo no próximo ciclo
         }
     }
 
