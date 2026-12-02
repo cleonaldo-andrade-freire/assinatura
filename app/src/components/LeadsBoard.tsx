@@ -15,6 +15,7 @@ import {
 } from "@/lib/leads";
 import { formatBRTime, formatBRWeekday, formatTimestampBR } from "@/lib/date";
 import type { Lead, LeadMessage, LeadStatus } from "@/lib/database.types";
+import { LEAD_CONVERSION_LABEL, type LeadConversion } from "@/lib/leadConversion";
 import styles from "@/styles/shell.module.css";
 import chat from "@/components/leads.module.css";
 
@@ -74,6 +75,8 @@ export function LeadsBoard({
   scheduledLeads,
   archivedLeads,
   listLimit,
+  conversions,
+  conversionStats,
 }: {
   clinicId: string;
   role: "owner" | "staff";
@@ -81,6 +84,8 @@ export function LeadsBoard({
   scheduledLeads: Lead[];
   archivedLeads: Lead[];
   listLimit: number;
+  conversions: Record<string, LeadConversion>;
+  conversionStats: { total: number; atendido: number; agendado: number };
 }) {
   const router = useRouter();
   const { toasts, push, dismiss } = useToasts();
@@ -101,6 +106,7 @@ export function LeadsBoard({
   const [search, setSearch] = useState("");
   const [onlyStale, setOnlyStale] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [onlyConverted, setOnlyConverted] = useState(false);
 
   // Mantém o board sozinho em dia (mesmo padrão de AgendaRealtimeRefresh:
   // postgres_changes + polling de segurança a cada 30s) e avisa com um toast
@@ -140,21 +146,25 @@ export function LeadsBoard({
     (l.patient_name?.toLowerCase().includes(query) ?? false) ||
     l.patient_phone.includes(query) ||
     (l.clinical_summary?.toLowerCase().includes(query) ?? false);
+  const matchesFilters = (l: Lead) => matchesSearch(l) && (!onlyConverted || !!conversions[l.id]);
 
   const byStatus = useMemo(() => {
     const map = new Map<LeadStatus, Lead[]>();
     for (const status of LEAD_BOARD_STATUSES) map.set(status, []);
     for (const l of localOpen) {
-      if (!matchesSearch(l)) continue;
+      if (!matchesFilters(l)) continue;
       if (onlyStale && !isStaleWaiting(l, STALE_WAITING_DAYS)) continue;
       map.get(l.status)?.push(l);
     }
     for (const items of map.values()) items.sort(compareLeadsByRecency);
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localOpen, query, onlyStale]);
+  }, [localOpen, query, onlyStale, onlyConverted, conversions]);
 
-  const visibleScheduled = localScheduled.filter(matchesSearch);
+  const visibleScheduled = localScheduled.filter(matchesFilters);
+  const visibleArchived = localArchived.filter(matchesFilters);
+  const convertedCount = conversionStats.atendido + conversionStats.agendado;
+  const conversionRate = conversionStats.total > 0 ? Math.round((convertedCount / conversionStats.total) * 100) : 0;
   const staleCount = localOpen.filter((l) => isStaleWaiting(l, STALE_WAITING_DAYS)).length;
 
   /** A única lista do quadro que tem seção própria hoje. Os outros status
@@ -287,7 +297,23 @@ export function LeadsBoard({
         >
           Sem resposta há +{STALE_WAITING_DAYS} dias{staleCount > 0 ? ` (${staleCount})` : ""}
         </button>
+        <button
+          type="button"
+          onClick={() => setOnlyConverted((v) => !v)}
+          className={`${styles.btn} ${onlyConverted ? styles.btnPrimary : styles.btnGhost}`}
+          style={{ fontSize: 12.5 }}
+        >
+          ✓ Convertidos ({convertedCount})
+        </button>
       </div>
+
+      {conversionStats.total > 0 && (
+        <p className={styles.hint} style={{ margin: "-4px 0 14px" }}>
+          <strong>Conversão: {conversionRate}%</strong> — {convertedCount} de {conversionStats.total} leads agendaram
+          depois do contato ({conversionStats.atendido} já atendido{conversionStats.atendido === 1 ? "" : "s"},{" "}
+          {conversionStats.agendado} com agendamento). Conta agendamentos feitos pelo robô ou pela recepção.
+        </p>
+      )}
 
       {/* Aguardando resposta — vira lista de largura cheia, no mesmo formato de
           "Agendados", em vez de coluna estreita do quadro. "Bot atendendo" e
@@ -315,6 +341,7 @@ export function LeadsBoard({
                 key={lead.id}
                 clinicId={clinicId}
                 lead={lead}
+                conversion={conversions[lead.id]}
                 draggable={!moving}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("text/plain", lead.id);
@@ -371,7 +398,7 @@ export function LeadsBoard({
         <div className={styles.panelBody} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {visibleScheduled.length === 0 ? (
             <p className={styles.kanbanEmptyColumn} style={{ padding: "8px 0" }}>
-              {localScheduled.length === 0 ? "Nenhum lead agendado." : "Nada bate com a busca."}
+              {localScheduled.length === 0 ? "Nenhum lead agendado." : "Nada bate com o filtro."}
             </p>
           ) : (
             visibleScheduled.map((lead) => (
@@ -379,6 +406,7 @@ export function LeadsBoard({
                 key={lead.id}
                 clinicId={clinicId}
                 lead={lead}
+                conversion={conversions[lead.id]}
                 draggable={!moving}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("text/plain", lead.id);
@@ -415,14 +443,17 @@ export function LeadsBoard({
         {showArchived && (
           <div className={styles.panel} style={{ marginTop: 8 }}>
             <div className={styles.panelBody} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {localArchived.length === 0 ? (
-                <p className={styles.kanbanEmptyColumn} style={{ padding: "8px 0" }}>Nenhum lead arquivado.</p>
+              {visibleArchived.length === 0 ? (
+                <p className={styles.kanbanEmptyColumn} style={{ padding: "8px 0" }}>
+                  {localArchived.length === 0 ? "Nenhum lead arquivado." : "Nada bate com o filtro."}
+                </p>
               ) : (
-                localArchived.map((lead) => (
+                visibleArchived.map((lead) => (
                   <MiniLeadRow
                     key={lead.id}
                     clinicId={clinicId}
                     lead={lead}
+                    conversion={conversions[lead.id]}
                     onClick={() => setOpenLead(lead)}
                     trailing={
                       <button
@@ -454,6 +485,7 @@ export function LeadsBoard({
         <LeadDetailModal
           clinicId={clinicId}
           lead={openLead}
+          conversion={conversions[openLead.id]}
           role={role}
           onClose={() => setOpenLead(null)}
           onRequestDelete={() => setConfirmDeleteId(openLead.id)}
@@ -498,6 +530,7 @@ function upsert(list: Lead[], lead: Lead): Lead[] {
 function LeadRow({
   clinicId,
   lead,
+  conversion,
   action,
   onClick,
   draggable,
@@ -506,6 +539,7 @@ function LeadRow({
 }: {
   clinicId: string;
   lead: Lead;
+  conversion?: LeadConversion;
   action?: React.ReactNode;
   onClick: () => void;
   draggable?: boolean;
@@ -538,6 +572,7 @@ function LeadRow({
           >
             {lead.patient_name || "Sem nome ainda"}
           </div>
+          {conversion && <ConversionBadge conversion={conversion} />}
           <div
             className={styles.kanbanCardTitle}
             style={{ marginBottom: 0, flex: "none", whiteSpace: "nowrap" }}
@@ -561,6 +596,7 @@ function LeadRow({
 function MiniLeadRow({
   clinicId,
   lead,
+  conversion,
   trailing,
   onClick,
   draggable,
@@ -569,6 +605,7 @@ function MiniLeadRow({
 }: {
   clinicId: string;
   lead: Lead;
+  conversion?: LeadConversion;
   trailing?: React.ReactNode;
   onClick: () => void;
   draggable?: boolean;
@@ -608,8 +645,33 @@ function MiniLeadRow({
         </span>
         <span style={{ display: "block", fontSize: 12, color: "var(--ink-soft)" }}>{lead.patient_phone}</span>
       </span>
+      {conversion && <ConversionBadge conversion={conversion} />}
       {trailing}
     </div>
+  );
+}
+
+/** Selo de conversão: verde quando já foi atendido, azul quando só agendou. */
+function ConversionBadge({ conversion }: { conversion: LeadConversion }) {
+  const date = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date(conversion.appointmentAt));
+  const title =
+    conversion.kind === "atendido"
+      ? `Converteu: atendido em ${date}`
+      : conversion.kind === "agendado"
+        ? `Converteu: consulta marcada para ${date}`
+        : `Agendou para ${date} (a agenda não foi marcada como atendido)`;
+  return (
+    <span
+      className={`${styles.statusBadge} ${conversion.kind === "atendido" ? styles.statusOk : styles.statusInfo}`}
+      style={{ flex: "none", whiteSpace: "nowrap", fontSize: 11.5, padding: "2px 8px" }}
+      title={title}
+    >
+      ✓ {LEAD_CONVERSION_LABEL[conversion.kind]} {date}
+    </span>
   );
 }
 
@@ -649,6 +711,7 @@ function dayLabel(iso: string): string {
 function LeadDetailModal({
   clinicId,
   lead,
+  conversion,
   role,
   onClose,
   onRequestDelete,
@@ -656,6 +719,7 @@ function LeadDetailModal({
   onLeadPatched,
 }: {
   clinicId: string;
+  conversion?: LeadConversion;
   lead: Lead;
   role: "owner" | "staff";
   onClose: () => void;
@@ -839,6 +903,7 @@ function LeadDetailModal({
             )}
             <div className={chat.chatHeaderPhone}>{lead.patient_phone}</div>
           </div>
+          {conversion && <ConversionBadge conversion={conversion} />}
           <span className={`${styles.statusBadge} ${STATUS_BADGE_CLASS[lead.status]}`}>{LEAD_STATUS_LABEL[lead.status]}</span>
           <button
             type="button"

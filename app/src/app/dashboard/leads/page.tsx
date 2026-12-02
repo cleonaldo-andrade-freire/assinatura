@@ -7,6 +7,12 @@ import { NewLeadButton } from "@/components/NewLeadButton";
 import { LeadsExportButton } from "@/components/LeadsExportButton";
 import { LEAD_BOARD_STATUSES, backfillLeadNamesFromPatients } from "@/lib/leads";
 import type { Lead } from "@/lib/database.types";
+import {
+  computeLeadConversions,
+  type ConversionAppointment,
+  type ConversionLead,
+  type LeadConversion,
+} from "@/lib/leadConversion";
 import styles from "@/styles/shell.module.css";
 
 /** Lead 'scheduled' mais antigo que isto sai do quadro sozinho no próximo
@@ -64,6 +70,36 @@ export default async function LeadsPage() {
       .limit(LIST_LIMIT),
   ]);
 
+  // Conversão: TODOS os leads (não só os 50 das listas) × agendamentos criados
+  // desde o lead mais antigo — base da taxa e do selo em cada cartão.
+  const allLeads = await fetchAllRows<ConversionLead>((from, to) =>
+    supabase
+      .from("leads")
+      .select("id, patient_phone, created_at")
+      .eq("clinic_id", clinic.id)
+      .order("created_at", { ascending: true })
+      .range(from, to)
+  );
+  const oldestLeadAt = allLeads[0]?.created_at;
+  const appointments = oldestLeadAt
+    ? await fetchAllRows<ConversionAppointment>((from, to) =>
+        supabase
+          .from("appointments")
+          .select("patient_phone, status, scheduled_at, created_at")
+          .eq("clinic_id", clinic.id)
+          .gte("created_at", oldestLeadAt)
+          .order("created_at", { ascending: true })
+          .range(from, to)
+      )
+    : [];
+  const conversionMap = computeLeadConversions(allLeads, appointments);
+  const conversions: Record<string, LeadConversion> = Object.fromEntries(conversionMap);
+  const conversionStats = {
+    total: allLeads.length,
+    atendido: [...conversionMap.values()].filter((c) => c.kind === "atendido").length,
+    agendado: [...conversionMap.values()].filter((c) => c.kind !== "atendido").length,
+  };
+
   // Sem isso, uma query que falha (ex.: coluna de migration ainda não
   // aplicada) devolvia lista vazia e o quadro parecia só "sem leads".
   const loadError = openRes.error ?? scheduledRes.error ?? archivedRes.error;
@@ -111,8 +147,25 @@ export default async function LeadsPage() {
           scheduledLeads={(scheduledRes.data as Lead[]) ?? []}
           archivedLeads={(archivedRes.data as Lead[]) ?? []}
           listLimit={LIST_LIMIT}
+          conversions={conversions}
+          conversionStats={conversionStats}
         />
       )}
     </ClinicShell>
   );
+}
+
+/** O Supabase devolve no máximo 1000 linhas por consulta — pagina até acabar. */
+async function fetchAllRows<T>(
+  query: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>
+): Promise<T[]> {
+  const PAGE = 1000;
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query(from, from + PAGE - 1);
+    if (error || !data) break;
+    rows.push(...(data as T[]));
+    if (data.length < PAGE) break;
+  }
+  return rows;
 }
