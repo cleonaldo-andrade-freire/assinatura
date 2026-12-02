@@ -561,7 +561,13 @@ function LeadRow({
         }
       }}
       className={`${styles.kanbanCard} ${lead.status === "urgent" ? styles.kanbanCardUrgent : ""}`}
-      style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: draggable ? "grab" : "pointer" }}
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 10,
+        cursor: draggable ? "grab" : "pointer",
+        ...conversionRowStyle(conversion),
+      }}
     >
       <PatientAvatar clinicId={clinicId} patientId={null} name={lead.patient_name || lead.patient_phone} size={28} />
       <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
@@ -627,7 +633,13 @@ function MiniLeadRow({
         }
       }}
       className={styles.kanbanCard}
-      style={{ display: "flex", alignItems: "center", gap: 10, cursor: draggable ? "grab" : "pointer" }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        cursor: draggable ? "grab" : "pointer",
+        ...conversionRowStyle(conversion),
+      }}
     >
       <PatientAvatar clinicId={clinicId} patientId={null} name={lead.patient_name || lead.patient_phone} size={26} />
       <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
@@ -651,6 +663,17 @@ function MiniLeadRow({
   );
 }
 
+/** Fundo e faixa lateral do cartão convertido: verde = atendido, azul = agendou. */
+function conversionRowStyle(conversion?: LeadConversion): React.CSSProperties {
+  if (!conversion) return {};
+  const attended = conversion.kind === "atendido";
+  return {
+    background: attended ? "var(--brand-tint)" : "var(--sign-tint)",
+    borderColor: attended ? "var(--brand-bright)" : "var(--sign-line)",
+    boxShadow: `inset 4px 0 0 ${attended ? "var(--brand)" : "var(--sign)"}`,
+  };
+}
+
 /** Selo de conversão: verde quando já foi atendido, azul quando só agendou. */
 function ConversionBadge({ conversion }: { conversion: LeadConversion }) {
   const date = new Intl.DateTimeFormat("pt-BR", {
@@ -666,8 +689,15 @@ function ConversionBadge({ conversion }: { conversion: LeadConversion }) {
         : `Agendou para ${date} (a agenda não foi marcada como atendido)`;
   return (
     <span
-      className={`${styles.statusBadge} ${conversion.kind === "atendido" ? styles.statusOk : styles.statusInfo}`}
-      style={{ flex: "none", whiteSpace: "nowrap", fontSize: 11.5, padding: "2px 8px" }}
+      className={styles.statusBadge}
+      style={{
+        flex: "none",
+        whiteSpace: "nowrap",
+        fontSize: 11.5,
+        padding: "2px 9px",
+        color: "#fff",
+        background: conversion.kind === "atendido" ? "var(--brand)" : "var(--sign)",
+      }}
       title={title}
     >
       ✓ {LEAD_CONVERSION_LABEL[conversion.kind]} {date}
