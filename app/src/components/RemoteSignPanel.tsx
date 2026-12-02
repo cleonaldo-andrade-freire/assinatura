@@ -40,12 +40,15 @@ export function RemoteSignPanel({
   documentId,
   downloadUrl,
   fileName,
+  onSigned,
 }: {
   clinicId: string;
   documentType: "prescription" | "certificate";
   documentId: string;
   downloadUrl: string;
   fileName: string;
+  /** Chamado quando a assinatura termina (o app do celular esconde a via sem assinatura). */
+  onSigned?: () => void;
 }) {
   const router = useRouter();
   const [agent, setAgent] = useState<AgentStatus | null>(null);
@@ -79,6 +82,7 @@ export function RemoteSignPanel({
         const status: string | undefined = data?.job?.status;
         if (status === "assinado") {
           setPhase({ kind: "done" });
+          onSigned?.();
           router.refresh();
           return;
         }
@@ -107,7 +111,7 @@ export function RemoteSignPanel({
       }
       timer.current = setTimeout(() => poll(jobId), POLL_MS);
     },
-    [clinicId, loadAgent, router]
+    [clinicId, loadAgent, router, onSigned]
   );
 
   async function sendCode(jobId: string) {

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import styles from "@/styles/shell.module.css";
+import { MobileAppRedirect } from "@/components/m/MobileAppRedirect";
 
 // Ternário sobre a leitura literal de process.env (não sobre
 // isMobileV2Enabled() — precisa ser a expressão literal pro webpack
@@ -460,6 +461,7 @@ export function ClinicShell({
       )}
 
       <div className={styles.main}>
+        <MobileAppRedirect />
         {showMobileV2Chrome && MobileShellChrome ? (
           <MobileShellChrome title={title} actions={actions}>
             {children}

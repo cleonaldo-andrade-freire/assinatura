@@ -56,12 +56,19 @@ export async function GET(_req: NextRequest, { params }: { params: { clinicId: s
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
+  let query = supabase
     .from("prescriptions")
     .select("*")
     .eq("clinic_id", clinic.id)
     .order("created_at", { ascending: false });
 
+  // Filtros opcionais (app do celular: "Repetir último receituário" do paciente).
+  const patientId = _req.nextUrl.searchParams.get("patient_id");
+  if (patientId && /^[0-9a-f-]{36}$/i.test(patientId)) query = query.eq("patient_id", patientId);
+  const limit = Number(_req.nextUrl.searchParams.get("limit"));
+  if (Number.isInteger(limit) && limit > 0 && limit <= 50) query = query.limit(limit);
+
+  const { data } = await query;
   return NextResponse.json({ prescriptions: data ?? [] });
 }
 
