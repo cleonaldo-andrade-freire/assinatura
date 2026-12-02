@@ -1,11 +1,23 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import type { Viewport } from "next";
 import { getClinicAndRole } from "@/lib/auth";
 import { MobileAppShell } from "@/components/m/MobileAppShell";
 import { FullVersionButton } from "@/components/m/FullVersionButton";
 import s from "@/components/m/mobileApp.module.css";
 
 export const metadata = { title: "DentalAgil" };
+
+// maximumScale 1: o iPhone para de dar zoom automático ao tocar num campo
+// (e de deixar a tela "grande" depois). O zoom de pinça continua funcionando —
+// o iOS ignora essa trava pra gestos do usuário, por acessibilidade.
+export const viewport: Viewport = {
+  themeColor: "#1d473d",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
+};
 
 /**
  * App enxuto do celular: só resumo financeiro do mês e emissão de anamnese,
