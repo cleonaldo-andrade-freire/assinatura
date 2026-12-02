@@ -11,7 +11,7 @@ namespace Agent;
 internal static class Program
 {
     private const int Port = 52310;
-    private const string AgentVersion = "1.3.1";
+    private const string AgentVersion = "1.3.2";
     private const string AutoStartRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AutoStartValueName = "AssinaturaDigitalAgent";
     private const string AllowedOriginsKey = "AGENT_ALLOWED_ORIGINS";
