@@ -81,6 +81,21 @@ Register-ScheduledTask -TaskName "AssinaturaDigitalAgent-Watchdog" -Action $acti
     -Principal $principal -Settings $taskSettings -Force | Out-Null
 Write-Host "Watchdog agendado (tarefa 'AssinaturaDigitalAgent-Watchdog', a cada 5 min)."
 
+# 4b. Certisign Desktop (desktopID) abrindo junto com o Windows -- sem ele o
+#     certificado em nuvem nao aparece e a assinatura pelo iPhone para.
+$desktopId = Join-Path $env:ProgramFiles "Certisign\desktopID\desktopID.exe"
+if (Test-Path $desktopId) {
+    $startup = [Environment]::GetFolderPath("Startup")
+    $shell = New-Object -ComObject WScript.Shell
+    $lnk = $shell.CreateShortcut((Join-Path $startup "Certisign desktopID.lnk"))
+    $lnk.TargetPath = $desktopId
+    $lnk.WorkingDirectory = Split-Path $desktopId
+    $lnk.Save()
+    Write-Host "Certisign Desktop (desktopID) vai abrir junto com o Windows."
+} else {
+    Write-Host "AVISO: Certisign Desktop (desktopID) nao encontrado em $desktopId." -ForegroundColor Yellow
+}
+
 # 5. Reinicia o agente pra ler a configuracao nova.
 #    Nunca elevado: rodando como Administrador, o agente subiria com privilegio
 #    alto e o Windows bloquearia o preenchimento da janela de PIN. Quando este

@@ -23,6 +23,14 @@ function Restart-Agent([string]$reason) {
 
 if (-not (Test-Path $exePath)) { exit 0 }
 
+# Certisign Desktop (desktopID): sem ele o certificado em nuvem some do
+# Windows e a assinatura pelo iPhone para. Reabre se tiver sido fechado.
+$desktopId = Join-Path $env:ProgramFiles "Certisign\desktopID\desktopID.exe"
+if ((Test-Path $desktopId) -and -not (Get-Process -Name "desktopID" -ErrorAction SilentlyContinue)) {
+    Write-WatchdogLog "reabrindo o Certisign Desktop (desktopID)"
+    Start-Process -FilePath $desktopId
+}
+
 if (-not (Get-Process -Name "Agent" -ErrorAction SilentlyContinue)) {
     Restart-Agent "processo nao estava rodando"
     exit 0
