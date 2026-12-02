@@ -3,14 +3,12 @@
 import { useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import s from "./mobileApp.module.css";
-
-import { PREFER_FULL_KEY } from "./prefs";
 import { BottomSheet } from "./BottomSheet";
 
 /**
- * Casca do app enxuto do celular: cabeçalho com a clínica + menu, conteúdo e
- * barra de abas (Início · [+ Emitir] · Documentos). O resto do sistema fica
- * na "versão completa" (menu ⋯), pensada pro computador.
+ * Casca do app do celular: cabeçalho com a clínica, conteúdo e barra de abas
+ * (Agenda · Início · [+ Novo] · Docs · Mais). No celular só existe o app — o
+ * restante do sistema é usado no computador.
  */
 export function MobileAppShell({
   clinicName,
@@ -26,11 +24,6 @@ export function MobileAppShell({
   const pathname = usePathname() ?? "/m";
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-
-  function openFull() {
-    localStorage.setItem(PREFER_FULL_KEY, "1");
-    window.location.href = "/dashboard";
-  }
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -95,9 +88,6 @@ export function MobileAppShell({
 
       <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)}>
         <div className={s.list}>
-          <button type="button" className={s.row} onClick={openFull}>
-            🖥️ <span className={s.rowMain}>Abrir versão completa</span>
-          </button>
           <button type="button" className={s.row} onClick={logout}>
             ↩︎ <span className={s.rowMain}>Sair</span>
           </button>

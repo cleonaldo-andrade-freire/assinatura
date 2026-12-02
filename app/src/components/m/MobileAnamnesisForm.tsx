@@ -32,7 +32,7 @@ export function MobileAnamnesisForm({
   if (templates.length === 0) {
     return (
       <div className={s.card}>
-        Nenhum modelo de anamnese cadastrado. Crie um na versão completa (menu ⋯ → Abrir versão completa → Anamneses).
+        Nenhum modelo de anamnese cadastrado. Crie um pelo computador, em Anamneses.
       </div>
     );
   }

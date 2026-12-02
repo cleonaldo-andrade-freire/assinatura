@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { PREFER_FULL_KEY } from "./prefs";
+import { useEffect } from "react";
+import { clearLegacyPreferFull } from "./prefs";
 
 const MOBILE_QUERY = "(max-width: 767px)";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -16,40 +16,15 @@ export function mobileTargetFor(pathname: string): string | null {
 }
 
 /**
- * No celular, o painel do computador (/dashboard) leva pro app enxuto (/m).
- * Quem escolheu "Abrir versão completa" no menu do app fica no painel, com
- * uma faixa pra voltar. Decide por largura de tela (nunca user-agent).
+ * No celular só existe o app (/m): qualquer página do painel do computador
+ * (/dashboard) leva pra ele. Decide por largura de tela (nunca user-agent).
  */
 export function MobileAppRedirect() {
-  const [showBackBar, setShowBackBar] = useState(false);
-
   useEffect(() => {
     if (!window.matchMedia(MOBILE_QUERY).matches) return;
-    if (localStorage.getItem(PREFER_FULL_KEY) === "1") {
-      setShowBackBar(true);
-      return;
-    }
+    clearLegacyPreferFull();
     const target = mobileTargetFor(window.location.pathname);
     if (target) window.location.replace(target);
   }, []);
-
-  if (!showBackBar) return null;
-  return (
-    <a
-      href="/m/agenda"
-      onClick={() => localStorage.removeItem(PREFER_FULL_KEY)}
-      style={{
-        display: "block",
-        textAlign: "center",
-        padding: "10px 14px",
-        background: "var(--brand-deep)",
-        color: "#fff",
-        fontWeight: 700,
-        fontSize: 14,
-        textDecoration: "none",
-      }}
-    >
-      📱 Voltar para o app do celular
-    </a>
-  );
+  return null;
 }

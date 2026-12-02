@@ -13,7 +13,7 @@ const bodySchema = z.object({
 });
 
 const ERRORS: Record<string, string> = {
-  consent_term_not_configured: "Configure o termo de consentimento (versão completa → Configurações) antes de coletar assinaturas.",
+  consent_term_not_configured: "Configure o termo de consentimento em Configurações, pelo computador, antes de coletar assinaturas.",
   dentist_not_configured: "Cadastre o responsável técnico em Configurações antes de coletar assinaturas.",
   patient_no_phone: "O paciente está sem celular no cadastro.",
   patient_no_cpf: "Informe o CPF do paciente.",

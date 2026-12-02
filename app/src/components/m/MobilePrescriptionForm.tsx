@@ -100,7 +100,7 @@ export function MobilePrescriptionForm({
       if (!res.ok) {
         setError(
           data?.error === "dentist_not_configured"
-            ? "Cadastre o responsável técnico em Configurações (versão completa) antes de emitir."
+            ? "Cadastre o responsável técnico em Configurações, pelo computador, antes de emitir."
             : data?.message || "Não foi possível emitir. Tente de novo."
         );
         return;

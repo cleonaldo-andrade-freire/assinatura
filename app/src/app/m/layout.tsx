@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import type { Viewport } from "next";
 import { getClinicAndRole } from "@/lib/auth";
 import { MobileAppShell } from "@/components/m/MobileAppShell";
-import { FullVersionButton } from "@/components/m/FullVersionButton";
 import s from "@/components/m/mobileApp.module.css";
 
 export const metadata = { title: "DentalAgil" };
@@ -37,11 +36,8 @@ export default async function MobileLayout({ children }: { children: ReactNode }
             <p style={{ fontSize: 36, margin: 0 }}>🖥️</p>
             <p style={{ fontWeight: 700, fontSize: 17, margin: "8px 0 4px" }}>Use o computador</p>
             <p className={s.cardHint} style={{ fontSize: 14 }}>
-              O app do celular é só da dentista responsável. A agenda e os pacientes estão na versão completa.
+              O app do celular é só da dentista responsável. A agenda e os pacientes ficam no sistema pelo computador.
             </p>
-            <div style={{ marginTop: 16 }}>
-              <FullVersionButton />
-            </div>
           </div>
         </main>
       </MobileAppShell>

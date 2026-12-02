@@ -358,7 +358,7 @@ export function AtendimentoFlow({
               Fica em aberto
             </button>
           </div>
-          <p className={s.cardHint}>Recebe o valor integral. Pagamento parcial: pela versão completa.</p>
+          <p className={s.cardHint}>Recebe o valor integral. Pagamento parcial: pelo computador.</p>
         </div>
       )}
 
@@ -578,7 +578,7 @@ function SignatureStep({
       const res = await fetch(`/api/clinics/${clinicId}/treatment-evolutions/${evolutionId}/solicitar-assinatura`, { method: "POST" });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data?.message || "Não deu pra enviar. Confira CPF e celular do paciente na versão completa.");
+        setError(data?.message || "Não deu pra enviar. Confira CPF e celular do paciente no cadastro, pelo computador.");
         return;
       }
       setSentWhatsApp(true);
@@ -629,7 +629,7 @@ function SignatureStep({
         </div>
       ) : (
         <p className={s.cardHint}>
-          Para coletar a assinatura do paciente, configure o termo de consentimento na versão completa (Configurações).
+          Para coletar a assinatura do paciente, configure o termo de consentimento em Configurações, pelo computador.
         </p>
       )}
 

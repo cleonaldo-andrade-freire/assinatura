@@ -152,7 +152,7 @@ select {
 
 /* No celular, campo com letra < 16px faz o Safari do iPhone dar zoom ao
    tocar e a tela fica "grande" (assinatura do paciente, anamnese, termos,
-   versão completa). Só abaixo de 768px — no computador continua 13,5px. */
+   painel no celular). Só abaixo de 768px — no computador continua 13,5px. */
 @media (max-width: 767px) {
   input,
   select,
