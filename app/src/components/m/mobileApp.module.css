@@ -135,9 +135,9 @@
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr auto 1fr 1fr;
   align-items: end;
-  padding: 6px 18px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
@@ -384,6 +384,9 @@
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 40px;
   padding: 8px 14px;
   border-radius: 999px;
@@ -637,4 +640,180 @@ textarea.field {
   place-items: center;
   font-size: 30px;
   font-weight: 700;
+}
+
+/* ---------- agenda ---------- */
+
+.badgeNeutral {
+  background: var(--surface-sunken);
+  color: var(--ink-soft);
+}
+
+.badgeAttend {
+  background: var(--attending-tint);
+  color: var(--attending);
+}
+
+.daySummary {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin: -6px 0 12px;
+}
+
+.apptRow {
+  composes: row;
+  align-items: center;
+}
+
+.apptTime {
+  flex: none;
+  width: 50px;
+  font-weight: 700;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apptCancelled {
+  opacity: 0.55;
+}
+
+.apptCancelled .rowTitle {
+  text-decoration: line-through;
+}
+
+.urgentDot {
+  color: var(--urgent);
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+.freeRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1.5px dashed var(--line);
+  border-radius: 14px;
+  color: var(--ink-faint);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.freeRow strong {
+  color: var(--brand);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.rentalRow {
+  composes: freeRow;
+  border-style: solid;
+  background: var(--surface-sunken);
+}
+
+.dayChips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 12px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.dayChips::-webkit-scrollbar {
+  display: none;
+}
+
+.dayChips .chip,
+.dayChips a {
+  flex: none;
+  white-space: nowrap;
+}
+
+.slotGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.slotGrid .chip {
+  text-align: center;
+  padding: 8px 0;
+}
+
+/* ---------- painel que sobe de baixo ---------- */
+
+.sheetBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(20, 30, 27, 0.45);
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: var(--bg);
+  border-radius: 20px 20px 0 0;
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.sheetHandle {
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+  margin: 0 auto 12px;
+}
+
+.sheetHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.actionGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.actionBtn {
+  min-height: 56px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font: inherit;
+  font-weight: 700;
+  font-size: 14.5px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  padding: 6px 8px;
+  text-align: center;
+}
+
+.actionBtnPrimary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.actionBtnDanger {
+  color: var(--danger);
+  border-color: var(--danger-tint);
+  background: var(--danger-tint);
 }

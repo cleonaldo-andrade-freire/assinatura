@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import { getClinicAndRole } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMonthFinance, resolveMonth } from "@/lib/mobileFinance";
-import { brDateOnly } from "@/lib/date";
+import { brDateOnly, brDayRangeUtc } from "@/lib/date";
+import { brTime } from "@/lib/mobileAgenda";
+import { PatientAvatar } from "@/components/PatientAvatar";
 import { FinanceCards } from "@/components/m/FinanceCards";
 import s from "@/components/m/mobileApp.module.css";
 
@@ -25,8 +27,38 @@ export default async function MobileHome({ searchParams }: { searchParams: { mes
   ]);
   const pendingCount = (certs.count ?? 0) + (rxs.count ?? 0);
 
+  // Próximo paciente de hoje (ou o que está em atendimento agora).
+  const { toIso } = brDayRangeUtc(brDateOnly());
+  const { data: nextData } = await supabase
+    .from("appointments")
+    .select("id, patient_id, patient_name, scheduled_at, status")
+    .eq("clinic_id", clinic.id)
+    .in("status", ["agendado", "confirmado", "em_atendimento"])
+    .gte("scheduled_at", new Date(Date.now() - 60 * 60_000).toISOString())
+    .lt("scheduled_at", toIso)
+    .order("scheduled_at", { ascending: true })
+    .limit(1);
+  const next = nextData?.[0] as
+    | { id: string; patient_id: string | null; patient_name: string; scheduled_at: string; status: string }
+    | undefined;
+
   return (
     <main className={s.page}>
+      {next && (
+        <a href="/m/agenda" className={s.alertCard} style={{ background: "var(--brand-tint)", borderColor: "var(--brand-bright)" }}>
+          <PatientAvatar clinicId={clinic.id} patientId={next.patient_id} name={next.patient_name} size={44} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className={s.cardHint} style={{ margin: 0, display: "block" }}>
+              {next.status === "em_atendimento" ? "Em atendimento agora" : "Próximo paciente"}
+            </span>
+            <strong style={{ display: "block" }}>
+              {brTime(next.scheduled_at)} · {next.patient_name}
+            </strong>
+          </span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
+
       <FinanceCards finance={current} previous={previous} isCurrentMonth={month === brDateOnly().slice(0, 7)} />
 
       {pendingCount > 0 && (
@@ -45,9 +77,10 @@ export default async function MobileHome({ searchParams }: { searchParams: { mes
       )}
 
       <p className={s.sectionLabel} style={{ marginTop: 18 }}>
-        Emitir
+        Novo
       </p>
       <div className={s.bigActions}>
+        <EmitLink tipo="agendamento" icon="📅" title="Agendamento" sub="Marcar consulta" />
         <EmitLink tipo="atestado" icon="📋" title="Atestado" sub="Comparecimento ou afastamento" />
         <EmitLink tipo="receituario" icon="💊" title="Receituário" sub="Medicamentos e exames" />
         <EmitLink tipo="anamnese" icon="📝" title="Anamnese" sub="Envia o link pelo WhatsApp" />

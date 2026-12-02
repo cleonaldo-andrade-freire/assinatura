@@ -9,9 +9,10 @@ import { MobileCertificateForm } from "./MobileCertificateForm";
 import { MobilePrescriptionForm } from "./MobilePrescriptionForm";
 import { MobileAnamnesisForm } from "./MobileAnamnesisForm";
 import { IssuedResult } from "./IssuedResult";
+import { MobileAppointmentForm } from "./MobileAppointmentForm";
 import s from "./mobileApp.module.css";
 
-export type DocKind = "atestado" | "receituario" | "anamnese";
+export type DocKind = "agendamento" | "atestado" | "receituario" | "anamnese";
 
 export interface TodayPatient {
   id: string | null;
@@ -27,6 +28,7 @@ export interface ChosenPatient {
 }
 
 const KIND_INFO: Record<DocKind, { icon: string; title: string; sub: string }> = {
+  agendamento: { icon: "📅", title: "Agendamento", sub: "Marcar consulta" },
   atestado: { icon: "📋", title: "Atestado", sub: "Comparecimento ou afastamento" },
   receituario: { icon: "💊", title: "Receituário", sub: "Medicamentos e exames" },
   anamnese: { icon: "📝", title: "Anamnese", sub: "Envia o link pelo WhatsApp" },
@@ -37,7 +39,8 @@ type Stage =
   | { step: "patient"; kind: DocKind }
   | { step: "form"; kind: DocKind; patient: ChosenPatient }
   | { step: "issued"; kind: "atestado" | "receituario"; id: string; patientName: string }
-  | { step: "sent"; patientName: string };
+  | { step: "sent"; patientName: string }
+  | { step: "booked"; patientName: string; scheduledAt: string };
 
 /**
  * Emissão no celular em poucos toques: o QUE emitir → PRA QUEM (atendidos
@@ -51,6 +54,10 @@ export function EmitFlow({
   certificateTemplates,
   prescriptionTemplates,
   questionTemplates,
+  initialPatient,
+  initialWhen,
+  professionalName,
+  today,
 }: {
   clinicId: string;
   initialKind: DocKind | null;
@@ -58,13 +65,56 @@ export function EmitFlow({
   certificateTemplates: CertificateTemplate[];
   prescriptionTemplates: PrescriptionTemplate[];
   questionTemplates: QuestionTemplate[];
+  /** Paciente já escolhido (ex.: "Atestado" a partir da agenda) — pula a etapa do paciente. */
+  initialPatient: ChosenPatient | null;
+  /** Horário já escolhido (ex.: tocar num horário livre da agenda). */
+  initialWhen: string | null;
+  professionalName: string;
+  today: string;
 }) {
-  const [stage, setStage] = useState<Stage>(initialKind ? { step: "patient", kind: initialKind } : { step: "kind" });
+  const [stage, setStage] = useState<Stage>(
+    initialKind && initialPatient
+      ? { step: "form", kind: initialKind, patient: initialPatient }
+      : initialKind
+        ? { step: "patient", kind: initialKind }
+        : { step: "kind" }
+  );
+
+  if (stage.step === "booked") {
+    const day = new Date(stage.scheduledAt).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const when = new Date(stage.scheduledAt).toLocaleString("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    return (
+      <main className={s.page}>
+        <div className={s.successHero}>
+          <div className={s.successIcon}>✓</div>
+          <strong style={{ fontSize: 18 }}>Consulta agendada</strong>
+          <p>
+            {stage.patientName} — {when}
+          </p>
+          <p>O paciente recebe a confirmação pelo WhatsApp, como no computador.</p>
+        </div>
+        <a href={`/m/agenda?dia=${day}`} className={s.primary} style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
+          Ver a agenda do dia
+        </a>
+        <div style={{ height: 10 }} />
+        <button type="button" className={s.secondary} onClick={() => setStage({ step: "patient", kind: "agendamento" })}>
+          Agendar outro paciente
+        </button>
+      </main>
+    );
+  }
 
   if (stage.step === "kind") {
     return (
       <main className={s.page}>
-        <h1 className={s.pageTitle}>O que você quer emitir?</h1>
+        <h1 className={s.pageTitle}>O que você quer fazer?</h1>
         <div className={s.bigActions}>
           {(Object.keys(KIND_INFO) as DocKind[]).map((k) => (
             <button key={k} type="button" className={s.bigAction} onClick={() => setStage({ step: "patient", kind: k })}>
@@ -149,6 +199,16 @@ export function EmitFlow({
           Trocar
         </button>
       </div>
+      {kind === "agendamento" && (
+        <MobileAppointmentForm
+          clinicId={clinicId}
+          patient={patient}
+          professionalName={professionalName}
+          today={today}
+          initialWhen={initialWhen}
+          onBooked={(scheduledAt) => setStage({ step: "booked", patientName: patient.name, scheduledAt })}
+        />
+      )}
       {kind === "atestado" && (
         <MobileCertificateForm
           clinicId={clinicId}

@@ -2,14 +2,19 @@ import { redirect } from "next/navigation";
 import { getClinicAndRole } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { brDateOnly } from "@/lib/date";
-import { EmitFlow, type DocKind, type TodayPatient } from "@/components/m/EmitFlow";
+import { EmitFlow, type ChosenPatient, type DocKind, type TodayPatient } from "@/components/m/EmitFlow";
 import type { CertificateTemplate, PrescriptionTemplate, QuestionTemplate } from "@/lib/database.types";
 
 export const dynamic = "force-dynamic";
 
-const KINDS: DocKind[] = ["atestado", "receituario", "anamnese"];
+const KINDS: DocKind[] = ["agendamento", "atestado", "receituario", "anamnese"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function MobileEmit({ searchParams }: { searchParams: { tipo?: string } }) {
+export default async function MobileEmit({
+  searchParams,
+}: {
+  searchParams: { tipo?: string; agendamento?: string; quando?: string };
+}) {
   const auth = await getClinicAndRole();
   if (!auth || auth.role !== "owner") redirect("/login");
   const { clinic } = auth;
@@ -47,10 +52,29 @@ export default async function MobileEmit({ searchParams }: { searchParams: { tip
 
   const initialKind = KINDS.includes(searchParams.tipo as DocKind) ? (searchParams.tipo as DocKind) : null;
 
+  // Vindo da agenda: o paciente da consulta já entra escolhido.
+  let initialPatient: ChosenPatient | null = null;
+  if (initialKind && searchParams.agendamento && UUID.test(searchParams.agendamento)) {
+    const { data: appt } = await supabase
+      .from("appointments")
+      .select("patient_id, patient_name, patient_phone")
+      .eq("id", searchParams.agendamento)
+      .eq("clinic_id", clinic.id)
+      .maybeSingle();
+    if (appt) initialPatient = { id: appt.patient_id, name: appt.patient_name, phone: appt.patient_phone };
+  }
+  // Tocou num horário livre da agenda: o horário já vem escolhido (se ainda não passou).
+  const quando = searchParams.quando && !Number.isNaN(Date.parse(searchParams.quando)) ? searchParams.quando : null;
+  const initialWhen = quando && new Date(quando).getTime() > Date.now() ? new Date(quando).toISOString() : null;
+
   return (
     <EmitFlow
       clinicId={clinic.id}
       initialKind={initialKind}
+      initialPatient={initialPatient}
+      initialWhen={initialWhen}
+      professionalName={clinic.dentist_name || clinic.name}
+      today={today}
       todayPatients={todayPatients}
       certificateTemplates={(certTemplates.data as CertificateTemplate[]) ?? []}
       prescriptionTemplates={(rxTemplates.data as PrescriptionTemplate[]) ?? []}

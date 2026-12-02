@@ -12,7 +12,7 @@ export function mobileTargetFor(pathname: string): string | null {
   if (pathname.startsWith("/dashboard/anamneses/")) return null;
   const doc = pathname.match(new RegExp(`^/dashboard/(atestados|prescricoes)/(${UUID})`, "i"));
   if (doc) return `/m/docs/${doc[1] === "atestados" ? "certificate" : "prescription"}/${doc[2]}`;
-  return "/m";
+  return "/m/agenda";
 }
 
 /**
@@ -36,7 +36,7 @@ export function MobileAppRedirect() {
   if (!showBackBar) return null;
   return (
     <a
-      href="/m"
+      href="/m/agenda"
       onClick={() => localStorage.removeItem(PREFER_FULL_KEY)}
       style={{
         display: "block",

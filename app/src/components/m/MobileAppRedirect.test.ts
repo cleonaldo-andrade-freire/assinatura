@@ -13,9 +13,9 @@ describe("mobileTargetFor", () => {
     expect(mobileTargetFor(`/dashboard/anamneses/${ID}`)).toBeNull();
   });
 
-  it("qualquer outra página vai pro início do app", () => {
-    expect(mobileTargetFor("/dashboard")).toBe("/m");
-    expect(mobileTargetFor("/dashboard/agenda")).toBe("/m");
-    expect(mobileTargetFor("/dashboard/atestados")).toBe("/m");
+  it("qualquer outra página abre a agenda do app", () => {
+    expect(mobileTargetFor("/dashboard")).toBe("/m/agenda");
+    expect(mobileTargetFor("/dashboard/agenda")).toBe("/m/agenda");
+    expect(mobileTargetFor("/dashboard/atestados")).toBe("/m/agenda");
   });
 });

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import s from "./mobileApp.module.css";
 
 import { PREFER_FULL_KEY } from "./prefs";
+import { BottomSheet } from "./BottomSheet";
 
 /**
  * Casca do app enxuto do celular: cabeçalho com a clínica + menu, conteúdo e
@@ -63,24 +64,10 @@ export function MobileAppShell({
           <span className={s.headerLogo}>{initials}</span>
         )}
         <span className={s.headerTitle}>{clinicName}</span>
-        <button
-          type="button"
-          className={s.headerBtn}
-          aria-label="Menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((v) => !v)}
-        >
-          ⋯
-        </button>
-        {menuOpen && (
-          <div className={s.menu} role="menu">
-            <button type="button" role="menuitem" onClick={openFull}>
-              🖥️ Abrir versão completa
-            </button>
-            <button type="button" role="menuitem" onClick={logout}>
-              Sair
-            </button>
-          </div>
+        {!showTabs && (
+          <button type="button" className={s.headerBtn} aria-label="Menu" onClick={() => setMenuOpen(true)}>
+            ⋯
+          </button>
         )}
       </header>
 
@@ -88,16 +75,34 @@ export function MobileAppShell({
 
       {showTabs && (
         <nav className={s.tabBar} aria-label="Navegação">
+          {tab("/m/agenda", "Agenda", "🗓️", pathname.startsWith("/m/agenda"))}
           {tab("/m", "Início", "⌂", pathname === "/m")}
-          <a href="/m/emitir" className={s.tabPlus} aria-label="Emitir documento">
+          <a href="/m/emitir" className={s.tabPlus} aria-label="Novo: agendamento ou documento">
             <span className={s.tabPlusCircle} aria-hidden="true">
               +
             </span>
-            Emitir
+            Novo
           </a>
-          {tab("/m/docs", "Documentos", "📄", pathname.startsWith("/m/docs"))}
+          {tab("/m/docs", "Docs", "📄", pathname.startsWith("/m/docs"))}
+          <button type="button" className={s.tab} onClick={() => setMenuOpen(true)} style={{ border: 0, background: "transparent", font: "inherit" }}>
+            <span className={s.tabIcon} aria-hidden="true">
+              ⋯
+            </span>
+            Mais
+          </button>
         </nav>
       )}
+
+      <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)}>
+        <div className={s.list}>
+          <button type="button" className={s.row} onClick={openFull}>
+            🖥️ <span className={s.rowMain}>Abrir versão completa</span>
+          </button>
+          <button type="button" className={s.row} onClick={logout}>
+            ↩︎ <span className={s.rowMain}>Sair</span>
+          </button>
+        </div>
+      </BottomSheet>
     </div>
   );
 }

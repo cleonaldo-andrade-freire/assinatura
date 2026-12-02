@@ -18,7 +18,7 @@ export function LoggedInHomeRedirect() {
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (mobile) {
-      window.location.replace(localStorage.getItem(PREFER_FULL_KEY) === "1" ? "/dashboard" : "/m");
+      window.location.replace(localStorage.getItem(PREFER_FULL_KEY) === "1" ? "/dashboard" : "/m/agenda");
     } else if (standalone) {
       window.location.replace("/dashboard");
     }
