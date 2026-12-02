@@ -1,4 +1,5 @@
 import { PDFDocument, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { drawClinicLetterhead, reasonToWords, wrapReasonWords, wrapText, type LetterheadClinic } from "@/lib/pdfTextLayout";
 import { formatDateOnlyBR, formatTimestampBR } from "@/lib/date";
 import { drawValidationFooter } from "@/lib/pdfValidationFooter";
@@ -33,9 +34,9 @@ export async function buildCertificatePdf(
   options?: { unsigned?: boolean }
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const italic = await doc.embedFont(StandardFonts.HelveticaOblique);
+  const font = await embedStandardFont(doc, StandardFonts.Helvetica);
+  const bold = await embedStandardFont(doc, StandardFonts.HelveticaBold);
+  const italic = await embedStandardFont(doc, StandardFonts.HelveticaOblique);
   const contentWidth = PAGE_WIDTH - MARGIN * 2;
 
   let page: PDFPage = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);

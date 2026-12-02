@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { formatBRDateTime } from "@/lib/date";
 
 interface ConsentTermPdfData {
@@ -40,9 +41,9 @@ function maskPhone(phoneE164: string): string {
 
 export async function buildConsentTermPdf(data: ConsentTermPdfData): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const font = await embedStandardFont(doc, StandardFonts.Helvetica);
+  const bold = await embedStandardFont(doc, StandardFonts.HelveticaBold);
+  const mono = await embedStandardFont(doc, StandardFonts.Courier);
 
   const PAGE_WIDTH = 595.28;
   const PAGE_HEIGHT = 841.89;

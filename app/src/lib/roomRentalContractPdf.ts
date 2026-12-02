@@ -1,4 +1,5 @@
 import { PDFDocument, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { formatDateOnlyBR, formatTimestampBR } from "@/lib/date";
 import { wrapText } from "@/lib/pdfTextLayout";
 import { contractClauses, contractShiftLabel, formatContractAmount, lessorLine, partyLine, type RentalContractSnapshot } from "@/lib/roomRentalContract";
@@ -26,8 +27,8 @@ export interface ContractPdfSignature {
 export async function buildRentalContractPdf(s: RentalContractSnapshot, sig: ContractPdfSignature): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`Contrato de locação — ${s.tenant.name} — ${formatDateOnlyBR(s.rental.date)}`);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const font = await embedStandardFont(doc, StandardFonts.Helvetica);
+  const bold = await embedStandardFont(doc, StandardFonts.HelveticaBold);
   const width = PAGE_WIDTH - MARGIN * 2;
 
   let page: PDFPage = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);

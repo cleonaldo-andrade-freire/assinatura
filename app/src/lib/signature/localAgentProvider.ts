@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { addSignaturePlaceholder } from "@/lib/psc/pdfSignUtils";
 import type { SignatureProvider, SignRequest, RequestSignatureResult, CheckSignatureResult } from "./types";
@@ -20,7 +21,7 @@ export class LocalAgentProvider implements SignatureProvider {
     // (campo de assinatura sem aparência) e a assinatura nunca aparece
     // visualmente no PDF, mesmo estando criptograficamente presente.
     const doc = await PDFDocument.load(request.pdfBytes);
-    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    const font = await embedStandardFont(doc, StandardFonts.HelveticaBold);
     const pages = doc.getPages();
     const page = pages[pages.length - 1];
     const { width } = page.getSize();

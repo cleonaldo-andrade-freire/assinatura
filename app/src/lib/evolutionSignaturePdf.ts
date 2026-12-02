@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { drawClinicLetterhead, wrapText } from "@/lib/pdfTextLayout";
 import { formatDateOnlyBR } from "@/lib/date";
 import { drawValidationFooter } from "@/lib/pdfValidationFooter";
@@ -66,10 +67,10 @@ export async function buildEvolutionSignedPdf(
   validationUrl: string
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const italic = await doc.embedFont(StandardFonts.HelveticaOblique);
-  const mono = await doc.embedFont(StandardFonts.Courier);
+  const font = await embedStandardFont(doc, StandardFonts.Helvetica);
+  const bold = await embedStandardFont(doc, StandardFonts.HelveticaBold);
+  const italic = await embedStandardFont(doc, StandardFonts.HelveticaOblique);
+  const mono = await embedStandardFont(doc, StandardFonts.Courier);
   const contentWidth = PAGE_WIDTH - MARGIN * 2;
 
   let page: PDFPage = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);

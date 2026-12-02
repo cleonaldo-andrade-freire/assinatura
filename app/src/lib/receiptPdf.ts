@@ -1,4 +1,5 @@
 import { PDFDocument, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { drawClinicLetterhead, wrapText, type LetterheadClinic, type LetterheadDentist } from "@/lib/pdfTextLayout";
 import { formatMoneyDisplay } from "@/lib/money";
 import { formatTimestampBR } from "@/lib/date";
@@ -33,8 +34,8 @@ export async function buildReceiptPdf(
   dentist?: LetterheadDentist | null
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const font = await embedStandardFont(doc, StandardFonts.Helvetica);
+  const bold = await embedStandardFont(doc, StandardFonts.HelveticaBold);
   const contentWidth = PAGE_WIDTH - MARGIN * 2;
 
   let page: PDFPage = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);

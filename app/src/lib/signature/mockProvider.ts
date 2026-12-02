@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import type { CheckSignatureResult, RequestSignatureResult, SignatureProvider, SignRequest } from "./types";
 
 /**
@@ -21,7 +22,7 @@ export const mockProvider: SignatureProvider = {
 
     try {
       const doc = await PDFDocument.load(request.pdfBytes);
-      const font = await doc.embedFont(StandardFonts.HelveticaBold);
+      const font = await embedStandardFont(doc, StandardFonts.HelveticaBold);
       const pages = doc.getPages();
       const page = pages[pages.length - 1];
       const { width } = page.getSize();

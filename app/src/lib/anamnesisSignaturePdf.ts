@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { drawClinicLetterhead, type LetterheadDentist } from "@/lib/pdfTextLayout";
 import { formatDateOnlyBR, formatTimestampBR } from "@/lib/date";
 import { formatBRPhoneLocal, formatCPF } from "@/lib/validation";
@@ -31,9 +32,9 @@ interface AnamnesisPdfData {
 
 export async function buildAnamnesisSignedPdf(data: AnamnesisPdfData): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const italic = await doc.embedFont(StandardFonts.HelveticaOblique);
+  const font = await embedStandardFont(doc, StandardFonts.Helvetica);
+  const bold = await embedStandardFont(doc, StandardFonts.HelveticaBold);
+  const italic = await embedStandardFont(doc, StandardFonts.HelveticaOblique);
 
   const PAGE_WIDTH = 595.28;
   const PAGE_HEIGHT = 841.89;

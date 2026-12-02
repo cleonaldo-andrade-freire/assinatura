@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { wrapText } from "@/lib/pdfTextLayout";
 
 const MARGIN = 48;
@@ -26,9 +27,9 @@ export async function appendAnamnesisDentistDeclaration(
   doc: PDFDocument,
   declaration: AnamnesisDentistDeclaration
 ): Promise<Uint8Array> {
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const italic = await doc.embedFont(StandardFonts.HelveticaOblique);
+  const font = await embedStandardFont(doc, StandardFonts.Helvetica);
+  const bold = await embedStandardFont(doc, StandardFonts.HelveticaBold);
+  const italic = await embedStandardFont(doc, StandardFonts.HelveticaOblique);
   const contentWidth = PAGE_WIDTH - MARGIN * 2;
 
   const page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);

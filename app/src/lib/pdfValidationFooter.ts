@@ -1,4 +1,5 @@
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { embedStandardFont } from "@/lib/pdfSafeFont";
 import { generateQrCodePng } from "@/lib/qrCode";
 import { formatValidationCode } from "@/lib/validationCode";
 
@@ -54,7 +55,7 @@ export async function drawValidationFooter(
 
     const isMock = process.env.SIGNATURE_PROVIDER === "mock";
     if (isMock) {
-      const italic = await doc.embedFont(StandardFonts.HelveticaOblique);
+      const italic = await embedStandardFont(doc, StandardFonts.HelveticaOblique);
       textY -= 14;
       page.drawText(
         "⚠️ Assinatura digital simulada — sem validade jurídica, aguardando a configuração do certificado digital.",
