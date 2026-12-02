@@ -265,6 +265,11 @@ function AppointmentActions({
             <a href={emitHref("receituario")} className={s.actionBtn}>
               💊 Receituário
             </a>
+            {a.patient_id && (
+              <a href={`/m/paciente/${a.patient_id}/fotos`} className={s.actionBtn}>
+                📷 Fotos
+              </a>
+            )}
             {phoneDigits && (
               <a href={`https://wa.me/${phoneDigits}`} target="_blank" rel="noreferrer" className={s.actionBtn}>
                 💬 WhatsApp
