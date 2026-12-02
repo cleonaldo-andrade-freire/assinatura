@@ -150,6 +150,17 @@ select {
   background: var(--surface);
 }
 
+/* No celular, campo com letra < 16px faz o Safari do iPhone dar zoom ao
+   tocar e a tela fica "grande" (assinatura do paciente, anamnese, termos,
+   versão completa). Só abaixo de 768px — no computador continua 13,5px. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 .btn-ghost {
   background: transparent;
   color: var(--ink-soft);
