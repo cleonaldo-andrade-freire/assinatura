@@ -5,7 +5,8 @@ import { DOCUMENT_STATUS_LABEL, type DocumentStatus } from "@/lib/documentStatus
 import { certificateSummary } from "@/lib/certificateKind";
 import { formatBRDateTime, formatTimestampBR } from "@/lib/date";
 import { RemoteSignPanel } from "@/components/RemoteSignPanel";
-import { SharePdfButton, pdfDownloadUrl, pdfFileName } from "@/components/m/SharePdfButton";
+import { SharePdfButton } from "@/components/m/SharePdfButton";
+import { pdfDownloadUrl, pdfFileName } from "@/components/m/pdfLinks";
 import { ResendWhatsAppButton } from "@/components/m/ResendWhatsAppButton";
 import { DOC_BADGE } from "@/components/m/docBadge";
 import type { Certificate, Prescription } from "@/lib/database.types";

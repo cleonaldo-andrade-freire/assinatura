@@ -7,13 +7,23 @@
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-jakarta), system-ui, sans-serif;
+  /* Cabeçalho e abas são fixos: o conteúdo reserva o espaço deles. */
+  padding-top: calc(64px + env(safe-area-inset-top));
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  /* Nada pode alargar a página (no iPhone isso "empurrava" a tela pro lado e
+     cortava os botões). `clip` em vez de `hidden` pra não quebrar o sticky. */
+  overflow-x: clip;
+  width: 100%;
+  max-width: 100vw;
 }
 
 .header {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 20;
+  min-height: calc(64px + env(safe-area-inset-top));
   display: flex;
   align-items: center;
   gap: 10px;
@@ -88,6 +98,19 @@
   padding: 16px;
   max-width: 560px;
   margin: 0 auto;
+  min-width: 0;
+}
+
+/* Botões em grupo e chips nunca passam da largura da tela. */
+.segmented button,
+.chip {
+  min-width: 0;
+}
+
+.chip {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
 }
 
 .pageTitle {
@@ -394,7 +417,14 @@
 }
 
 .field {
+  display: block;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  /* O iPhone desenha o campo de data com largura própria e ignora o
+     width: 100% — sem isto ele alargava a página inteira. */
+  -webkit-appearance: none;
+  appearance: none;
   min-height: 48px;
   padding: 10px 14px;
   border-radius: 12px;
@@ -403,6 +433,15 @@
   font: inherit;
   font-size: 16px; /* 16px evita o zoom automático do iOS ao focar */
   color: var(--ink);
+}
+
+input[type="date"].field {
+  text-align: left;
+  line-height: 26px;
+}
+
+input[type="date"].field::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 textarea.field {

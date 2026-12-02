@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { RemoteSignPanel } from "@/components/RemoteSignPanel";
-import { SharePdfButton, pdfDownloadUrl, pdfFileName } from "./SharePdfButton";
+import { SharePdfButton } from "./SharePdfButton";
+import { pdfDownloadUrl, pdfFileName } from "./pdfLinks";
 import s from "./mobileApp.module.css";
 
 /**

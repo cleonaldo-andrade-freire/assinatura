@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PatientSearchField } from "@/components/PatientSearchField";
+import { PatientAvatar } from "@/components/PatientAvatar";
 import { formatBRPhoneLocal } from "@/lib/validation";
 import type { CertificateTemplate, PrescriptionTemplate, QuestionTemplate } from "@/lib/database.types";
 import { MobileCertificateForm } from "./MobileCertificateForm";
@@ -130,8 +131,20 @@ export function EmitFlow({
     <main className={s.page}>
       <h1 className={s.pageTitle}>{KIND_INFO[kind].title}</h1>
       <div className={s.patientChip}>
-        <span aria-hidden="true">👤</span>
-        <span className={s.patientChipName}>{patient.name}</span>
+        <PatientAvatar clinicId={clinicId} patientId={patient.id} name={patient.name} size={52} tone="brand" />
+        <span className={s.patientChipName}>
+          {patient.name}
+          {patient.phone && (
+            <span className={s.rowSub} style={{ fontWeight: 400 }}>
+              {formatBRPhoneLocal(patient.phone)}
+            </span>
+          )}
+          {!patient.id && (
+            <span className={s.rowSub} style={{ fontWeight: 400 }}>
+              Paciente novo — o cadastro é criado ao emitir
+            </span>
+          )}
+        </span>
         <button type="button" className={s.linkBtn} onClick={changePatient}>
           Trocar
         </button>
@@ -197,7 +210,7 @@ function PatientStep({
                 className={s.row}
                 onClick={() => onPick({ id: p.id, name: p.name, phone: p.phone })}
               >
-                <span aria-hidden="true">👤</span>
+                <PatientAvatar clinicId={clinicId} patientId={p.id} name={p.name} size={40} />
                 <span className={s.rowMain}>
                   <span className={s.rowTitle}>{p.name}</span>
                   <span className={s.rowSub}>

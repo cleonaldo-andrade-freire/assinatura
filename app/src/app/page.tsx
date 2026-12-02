@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getActivePlans } from "@/lib/plans";
 import styles from "./page.module.css";
+import { LoggedInHomeRedirect } from "@/components/m/LoggedInHomeRedirect";
 
 const WHATSAPP_NUMBER = "5579998616410";
 const WHATSAPP_MESSAGE = "Olá! Quero saber mais sobre o sistema para consultório odontológico pelo WhatsApp.";
@@ -147,6 +148,7 @@ export default async function HomePage() {
 
   return (
     <div className={styles.page}>
+      {user && <LoggedInHomeRedirect />}
       <header className={styles.header}>
         <div className={styles.container} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span className={styles.brand}>DentalAgil</span>
