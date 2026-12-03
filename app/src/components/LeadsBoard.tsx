@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ToastStack, useToasts } from "@/components/ui/Toast";
 import { PatientAvatar } from "@/components/PatientAvatar";
@@ -15,7 +15,7 @@ import {
 } from "@/lib/leads";
 import { formatBRTime, formatBRWeekday, formatTimestampBR } from "@/lib/date";
 import type { Lead, LeadMessage, LeadStatus } from "@/lib/database.types";
-import { LEAD_CONVERSION_LABEL, type LeadConversion } from "@/lib/leadConversion";
+import { LEAD_CONVERSION_LABEL, conversionMonthLabel, type LeadConversion } from "@/lib/leadConversion";
 import styles from "@/styles/shell.module.css";
 import chat from "@/components/leads.module.css";
 
@@ -77,6 +77,8 @@ export function LeadsBoard({
   listLimit,
   conversions,
   conversionStats,
+  conversionFilter,
+  conversionLeads,
 }: {
   clinicId: string;
   role: "owner" | "staff";
@@ -86,8 +88,13 @@ export function LeadsBoard({
   listLimit: number;
   conversions: Record<string, LeadConversion>;
   conversionStats: { total: number; atendido: number; agendado: number };
+  /** null = quadro normal; "todas" ou "AAAA-MM" = só as conversões. */
+  conversionFilter: string | null;
+  /** Leads convertidos do filtro, já ordenados pelo primeiro agendamento. */
+  conversionLeads: Lead[];
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { toasts, push, dismiss } = useToasts();
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<LeadStatus | null>(null);
@@ -106,7 +113,6 @@ export function LeadsBoard({
   const [search, setSearch] = useState("");
   const [onlyStale, setOnlyStale] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
-  const [onlyConverted, setOnlyConverted] = useState(false);
 
   // Mantém o board sozinho em dia (mesmo padrão de AgendaRealtimeRefresh:
   // postgres_changes + polling de segurança a cada 30s) e avisa com um toast
@@ -146,7 +152,7 @@ export function LeadsBoard({
     (l.patient_name?.toLowerCase().includes(query) ?? false) ||
     l.patient_phone.includes(query) ||
     (l.clinical_summary?.toLowerCase().includes(query) ?? false);
-  const matchesFilters = (l: Lead) => matchesSearch(l) && (!onlyConverted || !!conversions[l.id]);
+  const matchesFilters = matchesSearch;
 
   const byStatus = useMemo(() => {
     const map = new Map<LeadStatus, Lead[]>();
@@ -159,11 +165,24 @@ export function LeadsBoard({
     for (const items of map.values()) items.sort(compareLeadsByRecency);
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localOpen, query, onlyStale, onlyConverted, conversions]);
+  }, [localOpen, query, onlyStale]);
 
   const visibleScheduled = localScheduled.filter(matchesFilters);
   const visibleArchived = localArchived.filter(matchesFilters);
+  const visibleConversions = conversionLeads.filter(matchesFilters);
   const convertedCount = conversionStats.atendido + conversionStats.agendado;
+
+  /** Meses com conversão (mês do primeiro agendamento), do mais recente pro mais antigo. */
+  const conversionMonths = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of Object.values(conversions)) counts.set(c.month, (counts.get(c.month) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [conversions]);
+  const filterAttended = conversionLeads.filter((l) => conversions[l.id]?.kind === "atendido").length;
+
+  function selectConversionFilter(value: string) {
+    router.push(value ? `${pathname}?conv=${value}` : pathname);
+  }
   const conversionRate = conversionStats.total > 0 ? Math.round((convertedCount / conversionStats.total) * 100) : 0;
   const staleCount = localOpen.filter((l) => isStaleWaiting(l, STALE_WAITING_DAYS)).length;
 
@@ -297,23 +316,76 @@ export function LeadsBoard({
         >
           Sem resposta há +{STALE_WAITING_DAYS} dias{staleCount > 0 ? ` (${staleCount})` : ""}
         </button>
-        <button
-          type="button"
-          onClick={() => setOnlyConverted((v) => !v)}
-          className={`${styles.btn} ${onlyConverted ? styles.btnPrimary : styles.btnGhost}`}
-          style={{ fontSize: 12.5 }}
+        <select
+          value={conversionFilter ?? ""}
+          onChange={(e) => selectConversionFilter(e.target.value)}
+          className={styles.input}
+          style={{
+            fontSize: 12.5,
+            width: "auto",
+            fontWeight: conversionFilter ? 600 : undefined,
+            borderColor: conversionFilter ? "var(--brand)" : undefined,
+          }}
+          aria-label="Filtrar conversões por mês"
         >
-          ✓ Convertidos ({convertedCount})
-        </button>
+          <option value="">Todas as leads</option>
+          <option value="todas">✓ Conversões — todos os meses ({convertedCount})</option>
+          {conversionMonths.map(([month, count]) => (
+            <option key={month} value={month}>
+              ✓ Conversões — {conversionMonthLabel(month)} ({count})
+            </option>
+          ))}
+        </select>
       </div>
 
-      {conversionStats.total > 0 && (
+      {conversionStats.total > 0 && !conversionFilter && (
         <p className={styles.hint} style={{ margin: "-4px 0 14px" }}>
-          <strong>Conversão: {conversionRate}%</strong> — {convertedCount} de {conversionStats.total} leads agendaram
-          depois do contato ({conversionStats.atendido} já atendido{conversionStats.atendido === 1 ? "" : "s"},{" "}
-          {conversionStats.agendado} com agendamento). Conta agendamentos feitos pelo robô ou pela recepção.
+          <strong>Conversão: {conversionRate}%</strong> — {convertedCount} de {conversionStats.total} contatos novos
+          agendaram ({conversionStats.atendido} já atendido{conversionStats.atendido === 1 ? "" : "s"},{" "}
+          {conversionStats.agendado} com agendamento). Conta o primeiro agendamento, feito pelo robô ou pela recepção;
+          paciente antigo que volta a chamar não entra.
         </p>
       )}
+
+      {conversionFilter ? (
+        <section className={styles.panel}>
+          <div className={styles.panelHeader} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <p className={styles.panelHeaderTitle}>
+              Conversões — {conversionFilter === "todas" ? "todos os meses" : conversionMonthLabel(conversionFilter)}
+            </p>
+            <span className={styles.kanbanColumnCount}>{conversionLeads.length}</span>
+          </div>
+          <div className={styles.panelBody} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {conversionLeads.length > 0 && (
+              <p className={styles.hint} style={{ margin: "0 0 4px" }}>
+                {filterAttended} atendido{filterAttended === 1 ? "" : "s"}, {conversionLeads.length - filterAttended}{" "}
+                agendado{conversionLeads.length - filterAttended === 1 ? "" : "s"} — pelo mês do primeiro agendamento.
+              </p>
+            )}
+            {visibleConversions.length === 0 ? (
+              <p className={styles.kanbanEmptyColumn} style={{ padding: "8px 0" }}>
+                {conversionLeads.length === 0 ? "Nenhuma conversão neste mês." : "Nada bate com a busca."}
+              </p>
+            ) : (
+              visibleConversions.map((lead) => (
+                <MiniLeadRow
+                  key={lead.id}
+                  clinicId={clinicId}
+                  lead={lead}
+                  conversion={conversions[lead.id]}
+                  onClick={() => setOpenLead(lead)}
+                  trailing={
+                    <span style={{ fontSize: 12, color: "var(--ink-faint)" }} title="Primeiro contato pelo WhatsApp">
+                      contato {leadDateLabel(lead.created_at)}
+                    </span>
+                  }
+                />
+              ))
+            )}
+          </div>
+        </section>
+      ) : (
+        <>
 
       {/* Aguardando resposta — vira lista de largura cheia, no mesmo formato de
           "Agendados", em vez de coluna estreita do quadro. "Bot atendendo" e
@@ -480,6 +552,8 @@ export function LeadsBoard({
           </div>
         )}
       </div>
+        </>
+      )}
 
       {openLead && (
         <LeadDetailModal
@@ -681,12 +755,18 @@ function ConversionBadge({ conversion }: { conversion: LeadConversion }) {
     month: "2-digit",
     timeZone: "America/Sao_Paulo",
   }).format(new Date(conversion.appointmentAt));
+  const fullDate = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date(conversion.appointmentAt));
   const title =
     conversion.kind === "atendido"
-      ? `Converteu: atendido em ${date}`
+      ? `Converteu: primeiro atendimento em ${fullDate}`
       : conversion.kind === "agendado"
-        ? `Converteu: consulta marcada para ${date}`
-        : `Agendou para ${date} (a agenda não foi marcada como atendido)`;
+        ? `Converteu: primeira consulta marcada para ${fullDate}`
+        : `Converteu: primeira consulta em ${fullDate} (a agenda não foi marcada como atendido)`;
   return (
     <span
       className={styles.statusBadge}

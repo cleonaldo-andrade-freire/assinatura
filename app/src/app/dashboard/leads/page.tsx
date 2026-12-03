@@ -8,6 +8,7 @@ import { LeadsExportButton } from "@/components/LeadsExportButton";
 import { LEAD_BOARD_STATUSES, backfillLeadNamesFromPatients } from "@/lib/leads";
 import type { Lead } from "@/lib/database.types";
 import {
+  CONVERSION_APPOINTMENT_STATUSES,
   computeLeadConversions,
   type ConversionAppointment,
   type ConversionLead,
@@ -24,7 +25,7 @@ const AUTO_ARCHIVE_SCHEDULED_DAYS = 45;
  * histórico e não precisa aparecer na tela de triagem. */
 const LIST_LIMIT = 50;
 
-export default async function LeadsPage() {
+export default async function LeadsPage({ searchParams }: { searchParams: { conv?: string } }) {
   const auth = await getClinicAndRole();
   if (!auth) redirect("/login");
   const { clinic, role, userEmail, userName, userAvatarUrl } = auth;
@@ -70,8 +71,9 @@ export default async function LeadsPage() {
       .limit(LIST_LIMIT),
   ]);
 
-  // Conversão: TODOS os leads (não só os 50 das listas) × agendamentos criados
-  // desde o lead mais antigo — base da taxa e do selo em cada cartão.
+  // Conversão: TODOS os leads (não só os 50 das listas) × TODO o histórico de
+  // agendamentos válidos — o histórico anterior aos leads é o que diz quem já
+  // era paciente (esse não conta como conversão).
   const allLeads = await fetchAllRows<ConversionLead>((from, to) =>
     supabase
       .from("leads")
@@ -80,25 +82,48 @@ export default async function LeadsPage() {
       .order("created_at", { ascending: true })
       .range(from, to)
   );
-  const oldestLeadAt = allLeads[0]?.created_at;
-  const appointments = oldestLeadAt
-    ? await fetchAllRows<ConversionAppointment>((from, to) =>
-        supabase
-          .from("appointments")
-          .select("patient_phone, status, scheduled_at, created_at")
-          .eq("clinic_id", clinic.id)
-          .gte("created_at", oldestLeadAt)
-          .order("created_at", { ascending: true })
-          .range(from, to)
-      )
-    : [];
-  const conversionMap = computeLeadConversions(allLeads, appointments);
+  const appointments =
+    allLeads.length > 0
+      ? await fetchAllRows<ConversionAppointment>((from, to) =>
+          supabase
+            .from("appointments")
+            .select("patient_phone, status, scheduled_at, created_at")
+            .eq("clinic_id", clinic.id)
+            .in("status", CONVERSION_APPOINTMENT_STATUSES)
+            .order("created_at", { ascending: true })
+            .range(from, to)
+        )
+      : [];
+  const { conversions: conversionMap, newContacts } = computeLeadConversions(allLeads, appointments);
   const conversions: Record<string, LeadConversion> = Object.fromEntries(conversionMap);
   const conversionStats = {
-    total: allLeads.length,
+    total: newContacts,
     atendido: [...conversionMap.values()].filter((c) => c.kind === "atendido").length,
     agendado: [...conversionMap.values()].filter((c) => c.kind !== "atendido").length,
   };
+
+  // Filtro "só conversões" (?conv=AAAA-MM ou ?conv=todas): carrega os leads
+  // convertidos completos, inclusive os que não cabem nas listas de 50.
+  const convParam = searchParams.conv;
+  const conversionFilter =
+    convParam === "todas" || (convParam && /^\d{4}-\d{2}$/.test(convParam)) ? convParam : null;
+  let conversionLeads: Lead[] = [];
+  if (conversionFilter) {
+    const ids = Object.entries(conversions)
+      .filter(([, c]) => conversionFilter === "todas" || c.month === conversionFilter)
+      .map(([id]) => id);
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data } = await supabase
+        .from("leads")
+        .select("*")
+        .eq("clinic_id", clinic.id)
+        .in("id", ids.slice(i, i + 200));
+      conversionLeads.push(...((data as Lead[]) ?? []));
+    }
+    conversionLeads = conversionLeads.sort((a, b) =>
+      conversions[b.id].appointmentAt.localeCompare(conversions[a.id].appointmentAt)
+    );
+  }
 
   // Sem isso, uma query que falha (ex.: coluna de migration ainda não
   // aplicada) devolvia lista vazia e o quadro parecia só "sem leads".
@@ -149,6 +174,8 @@ export default async function LeadsPage() {
           listLimit={LIST_LIMIT}
           conversions={conversions}
           conversionStats={conversionStats}
+          conversionFilter={conversionFilter}
+          conversionLeads={conversionLeads}
         />
       )}
     </ClinicShell>
