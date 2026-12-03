@@ -520,6 +520,16 @@ textarea.field {
   margin-bottom: 12px;
 }
 
+.success {
+  background: var(--brand-tint);
+  color: var(--brand);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
 .patientChip {
   display: flex;
   align-items: center;

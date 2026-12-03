@@ -144,7 +144,35 @@ function AppointmentActions({
   const [newTime, setNewTime] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sendingConfirmation, setSendingConfirmation] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const cancelled = isCancelled(a.status);
+
+  /** Mesma mensagem (com o link de confirmar/cancelar) do botão do computador.
+   * Envio manual, um toque por vez — nada automático. */
+  async function sendConfirmation() {
+    setSendingConfirmation(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/clinics/${clinicId}/appointments/${a.id}/resend`, { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(
+          data?.error === "send_failed"
+            ? "Falha ao enviar — confira se o WhatsApp da clínica está conectado."
+            : data?.error === "not_pending"
+              ? "Esta consulta não está mais aguardando confirmação."
+              : "Não deu certo. Tente de novo."
+        );
+        return;
+      }
+      setConfirmationSent(true);
+    } catch {
+      setError("Sem conexão. Tente de novo.");
+    } finally {
+      setSendingConfirmation(false);
+    }
+  }
 
   async function patch(body: Record<string, unknown>) {
     setBusy(true);
@@ -211,6 +239,7 @@ function AppointmentActions({
       </div>
 
       {error && <div className={s.error}>{error}</div>}
+      {confirmationSent && <div className={s.success}>✓ Confirmação enviada pelo WhatsApp.</div>}
 
       {view === "main" && (
         <>
@@ -228,6 +257,16 @@ function AppointmentActions({
                     ✕ Faltou
                   </button>
                 </>
+              )}
+              {a.status === "agendado" && phoneDigits && (
+                <button
+                  type="button"
+                  className={s.actionBtn}
+                  disabled={busy || sendingConfirmation || confirmationSent}
+                  onClick={sendConfirmation}
+                >
+                  {sendingConfirmation ? "Enviando…" : confirmationSent ? "✓ Confirmação enviada" : "📲 Enviar confirmação"}
+                </button>
               )}
               {a.status === "em_atendimento" && (
                 <>
