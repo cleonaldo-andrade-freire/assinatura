@@ -520,6 +520,60 @@ textarea.field {
   margin-bottom: 12px;
 }
 
+.kitList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kitCard {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.kitCard[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+  box-shadow: inset 4px 0 0 var(--brand);
+}
+
+.kitTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 15.5px;
+}
+
+.kitDrugs {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-top: 3px;
+}
+
+.viasBox {
+  background: var(--surface-sunken);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+}
+
+.viasBox strong {
+  color: var(--ink);
+}
+
 .success {
   background: var(--brand-tint);
   color: var(--brand);

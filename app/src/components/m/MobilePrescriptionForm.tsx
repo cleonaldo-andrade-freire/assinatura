@@ -5,6 +5,7 @@ import { PrescriptionItemsEditor } from "@/components/PrescriptionItemsEditor";
 import { ExamRequestsEditor } from "@/components/ExamRequestsEditor";
 import { hasPrescriptionContent } from "@/lib/prescriptionExams";
 import { formatTimestampBR } from "@/lib/date";
+import { describePrescriptionVias } from "@/lib/prescriptionControl";
 import type { ExamRequest, Prescription, PrescriptionItem, PrescriptionTemplate } from "@/lib/database.types";
 import type { ChosenPatient } from "./EmitFlow";
 import s from "./mobileApp.module.css";
@@ -68,6 +69,8 @@ export function MobilePrescriptionForm({
     load({ items: t.items, exam_requests: t.exam_requests, notes: t.notes_template });
   }
 
+  const viaPreview = describePrescriptionVias(items);
+
   async function submit() {
     setError(null);
     const cleanItems = items
@@ -117,27 +120,39 @@ export function MobilePrescriptionForm({
     <>
       {error && <div className={s.error}>{error}</div>}
 
-      {(templates.length > 0 || last) && (
+      {templates.length > 0 && (
         <div className={s.section}>
-          <p className={s.sectionLabel}>Atalhos</p>
+          <p className={s.sectionLabel}>Combos</p>
+          <div className={s.kitList}>
+            {templates.map((t) => {
+              const vias = describePrescriptionVias(t.items);
+              return (
+                <button key={t.id} type="button" className={s.kitCard} aria-pressed={kitId === t.id} onClick={() => pickKit(t)}>
+                  <span className={s.kitTitle}>
+                    <span>{kitId === t.id ? "✓ " : ""}{t.name}</span>
+                    {vias.antimicrobial.length > 0 && <span className={`${s.badge} ${s.badgeWarn}`}>antibiótico 2 vias</span>}
+                  </span>
+                  <span className={s.kitDrugs}>{t.items.map((i) => i.drug_name).join(" + ")}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {last && (
+        <div className={s.section}>
           <div className={s.chips}>
-            {last && (
-              <button
-                type="button"
-                className={s.chip}
-                onClick={() => {
-                  setKitId(null);
-                  load(last);
-                }}
-              >
-                ↻ Repetir último ({formatTimestampBR(last.created_at)})
-              </button>
-            )}
-            {templates.map((t) => (
-              <button key={t.id} type="button" className={s.chip} aria-pressed={kitId === t.id} onClick={() => pickKit(t)}>
-                {t.name}
-              </button>
-            ))}
+            <button
+              type="button"
+              className={s.chip}
+              onClick={() => {
+                setKitId(null);
+                load(last);
+              }}
+            >
+              ↻ Repetir último ({formatTimestampBR(last.created_at)})
+            </button>
           </div>
         </div>
       )}
@@ -171,6 +186,17 @@ export function MobilePrescriptionForm({
       </div>
 
       <div className={s.stickyActions}>
+        {viaPreview.antimicrobial.length > 0 && (
+          <div className={s.viasBox}>
+            {viaPreview.common.length > 0 && (
+              <>
+                <strong>Receita comum (1 via):</strong> {viaPreview.common.join(", ")}
+                <br />
+              </>
+            )}
+            <strong>Antimicrobiano (1ª e 2ª via):</strong> {viaPreview.antimicrobial.join(", ")}
+          </div>
+        )}
         <button type="button" className={s.primary} disabled={sending} onClick={submit}>
           {sending ? "Emitindo…" : "Emitir receituário"}
         </button>
