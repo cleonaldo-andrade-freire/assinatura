@@ -18,6 +18,52 @@ export interface MonthFinance {
   payable: number;
   payableCount: number;
   overdueCount: number;
+  /** O que entrou no mês, uma linha por pagador e dia (mais recente primeiro). */
+  receivedEntries: ReceivedEntry[];
+  /** Contas do quadro "A pagar", por vencimento (atrasadas primeiro). */
+  payableEntries: PayableEntry[];
+}
+
+export interface PayableEntry {
+  /** due_date "AAAA-MM-DD". */
+  dueDate: string;
+  description: string;
+  amount: number;
+  overdue: boolean;
+}
+
+export interface ReceivedEntry {
+  name: string;
+  /** paid_at do recebimento. */
+  date: string;
+  /** Total do pagador naquele dia. */
+  amount: number;
+  /** Aluguel da sala (o "paciente" é o locatário). */
+  rental: boolean;
+  /** Tratamentos (ou o aluguel) pagos, com o valor de cada um. */
+  items: { description: string; amount: number }[];
+}
+
+/** Nome de uma relação embutida do Supabase — pode vir objeto ou array. */
+function embeddedName(rel: unknown): string | null {
+  const row = Array.isArray(rel) ? rel[0] : rel;
+  return (row as { name?: string } | null)?.name ?? null;
+}
+
+const DAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+
+/** Junta débitos do mesmo pagador no mesmo dia (vários procedimentos pagos de uma vez) numa linha só. */
+export function groupReceivedEntries(entries: ReceivedEntry[]): ReceivedEntry[] {
+  const map = new Map<string, ReceivedEntry>();
+  for (const e of entries) {
+    const key = `${e.rental ? "r" : "p"}|${e.name}|${DAY_FMT.format(new Date(e.date))}`;
+    const cur = map.get(key);
+    if (cur) {
+      cur.amount += e.amount;
+      cur.items.push(...e.items);
+    } else map.set(key, { ...e, items: [...e.items] });
+  }
+  return [...map.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** "2026-12" válido e não-futuro; senão o mês atual (horário de Brasília). */
@@ -52,15 +98,43 @@ async function monthTotals(supabase: SupabaseClient, clinicId: string, month: st
   const start = `${month}-01`;
   const end = firstOfNextMonth(start);
   const [debits, rentals, expenses] = await Promise.all([
-    supabase.from("treatment_debits").select("amount").eq("clinic_id", clinicId).eq("status", "pago").gte("paid_at", start).lt("paid_at", end),
+    supabase
+      .from("treatment_debits")
+      .select("amount, paid_at, description, patients(name)")
+      .eq("clinic_id", clinicId)
+      .eq("status", "pago")
+      .gte("paid_at", start)
+      .lt("paid_at", end),
     roomRental
-      ? supabase.from("room_rentals").select("amount").eq("clinic_id", clinicId).eq("status", "agendada").gte("paid_at", start).lt("paid_at", end)
-      : Promise.resolve({ data: [] as { amount: unknown }[] }),
+      ? supabase
+          .from("room_rentals")
+          .select("amount, paid_at, room_tenants(name)")
+          .eq("clinic_id", clinicId)
+          .eq("status", "agendada")
+          .gte("paid_at", start)
+          .lt("paid_at", end)
+      : Promise.resolve({ data: [] as { amount: unknown; paid_at: unknown; room_tenants: unknown }[] }),
     supabase.from("expenses").select("amount").eq("clinic_id", clinicId).eq("status", "pago").gte("paid_at", start).lt("paid_at", end),
   ]);
   const received = sum(debits.data) + sum(rentals.data);
   const expensesPaid = sum(expenses.data);
-  return { received, expensesPaid, balance: received - expensesPaid };
+  const receivedEntries = groupReceivedEntries([
+    ...(debits.data ?? []).map((d) => ({
+      name: embeddedName(d.patients) ?? "Paciente",
+      date: d.paid_at as string,
+      amount: Number(d.amount),
+      rental: false,
+      items: [{ description: (d.description as string) || "Tratamento", amount: Number(d.amount) }],
+    })),
+    ...(rentals.data ?? []).map((r) => ({
+      name: embeddedName(r.room_tenants) ?? "Locatário",
+      date: r.paid_at as string,
+      amount: Number(r.amount),
+      rental: true,
+      items: [{ description: "Aluguel da sala", amount: Number(r.amount) }],
+    })),
+  ]);
+  return { received, expensesPaid, balance: received - expensesPaid, receivedEntries };
 }
 
 export async function getMonthFinance(
@@ -75,8 +149,20 @@ export async function getMonthFinance(
     monthTotals(supabase, clinicId, month, roomRental),
     monthTotals(supabase, clinicId, shiftMonth(month, -1), roomRental),
     supabase.from("treatment_debits").select("amount").eq("clinic_id", clinicId).eq("status", "aberto"),
-    supabase.from("expenses").select("amount, due_date").eq("clinic_id", clinicId).eq("status", "pendente").lt("due_date", monthEnd),
+    supabase
+      .from("expenses")
+      .select("amount, due_date, description")
+      .eq("clinic_id", clinicId)
+      .eq("status", "pendente")
+      .lt("due_date", monthEnd)
+      .order("due_date", { ascending: true }),
   ]);
+  const payableEntries: PayableEntry[] = (pendingExpenses.data ?? []).map((e) => ({
+    dueDate: e.due_date as string,
+    description: (e.description as string) || "Despesa",
+    amount: Number(e.amount),
+    overdue: (e.due_date as string) < today,
+  }));
   return {
     current: {
       month,
@@ -85,7 +171,8 @@ export async function getMonthFinance(
       receivableCount: openDebits.data?.length ?? 0,
       payable: sum(pendingExpenses.data),
       payableCount: pendingExpenses.data?.length ?? 0,
-      overdueCount: (pendingExpenses.data ?? []).filter((e) => (e.due_date as string) < today).length,
+      overdueCount: payableEntries.filter((e) => e.overdue).length,
+      payableEntries,
     },
     previous: { received: previous.received, balance: previous.balance },
   };

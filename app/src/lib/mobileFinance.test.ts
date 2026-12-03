@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthLabel, percentChange, resolveMonth, shiftMonth } from "./mobileFinance";
+import { groupReceivedEntries, monthLabel, percentChange, resolveMonth, shiftMonth } from "./mobileFinance";
 
 describe("mobileFinance", () => {
   it("resolveMonth aceita mês válido, recusa futuro e lixo", () => {
@@ -22,5 +22,42 @@ describe("mobileFinance", () => {
     expect(percentChange(150, 100)).toBe(50);
     expect(percentChange(50, 100)).toBe(-50);
     expect(percentChange(10, 0)).toBeNull();
+  });
+});
+
+const entry = (name: string, date: string, description: string, amount: number, rental = false) => ({
+  name,
+  date,
+  amount,
+  rental,
+  items: [{ description, amount }],
+});
+
+describe("groupReceivedEntries", () => {
+  it("junta os tratamentos do mesmo paciente no mesmo dia, com o total", () => {
+    const out = groupReceivedEntries([
+      entry("Ana", "2026-12-02T15:00:00Z", "Restauração", 200),
+      entry("Ana", "2026-12-02T15:00:01Z", "Limpeza", 150),
+      entry("Bruno", "2026-12-03T15:00:00Z", "Extração", 300),
+    ]);
+    expect(out).toHaveLength(2);
+    expect(out[0].name).toBe("Bruno"); // mais recente primeiro
+    expect(out[1]).toMatchObject({ name: "Ana", amount: 350 });
+    expect(out[1].items.map((i) => i.description)).toEqual(["Restauração", "Limpeza"]);
+  });
+
+  it("mesmo paciente em dias diferentes fica separado (dia de São Paulo)", () => {
+    const out = groupReceivedEntries([
+      entry("Ana", "2026-12-02T02:00:00Z", "A", 10), // 01/12 em São Paulo
+      entry("Ana", "2026-12-02T15:00:00Z", "B", 20),
+    ]);
+    expect(out).toHaveLength(2);
+  });
+
+  it("não altera os itens de entrada ao agrupar", () => {
+    const a = entry("Ana", "2026-12-02T15:00:00Z", "A", 10);
+    groupReceivedEntries([a, entry("Ana", "2026-12-02T16:00:00Z", "B", 20)]);
+    expect(a.items).toHaveLength(1);
+    expect(a.amount).toBe(10);
   });
 });

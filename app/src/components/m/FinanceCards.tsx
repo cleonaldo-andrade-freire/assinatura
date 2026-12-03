@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatMoneyDisplay } from "@/lib/money";
 import { monthLabel, percentChange, shiftMonth, type MonthFinance } from "@/lib/mobileFinance";
+import { BottomSheet } from "./BottomSheet";
 import s from "./mobileApp.module.css";
 
 const HIDE_KEY = "m:hideValues";
@@ -35,6 +36,8 @@ export function FinanceCards({
   isCurrentMonth: boolean;
 }) {
   const [hidden, setHidden] = useState(false);
+  const [showReceived, setShowReceived] = useState(false);
+  const [showPayable, setShowPayable] = useState(false);
   useEffect(() => setHidden(localStorage.getItem(HIDE_KEY) === "1"), []);
   function toggle() {
     setHidden((h) => {
@@ -75,13 +78,15 @@ export function FinanceCards({
       </div>
 
       <div className={s.grid2}>
-        <div className={s.card}>
-          <p className={s.cardLabel}>Recebido</p>
+        <button type="button" className={`${s.card} ${s.cardButton}`} onClick={() => setShowReceived(true)} aria-label="Ver recebidos do mês">
+          <p className={s.cardLabel}>
+            Recebido <span aria-hidden="true">›</span>
+          </p>
           <p className={s.cardValue} style={{ fontSize: 20 }}>
             {money(finance.received, hidden)}
           </p>
           <Change current={finance.received} previous={previous.received} />
-        </div>
+        </button>
         <div className={s.card}>
           <p className={s.cardLabel}>Despesas pagas</p>
           <p className={s.cardValue} style={{ fontSize: 20 }}>
@@ -100,8 +105,10 @@ export function FinanceCards({
             {finance.receivableCount} débito{finance.receivableCount === 1 ? "" : "s"} de pacientes em aberto
           </p>
         </div>
-        <div className={s.card}>
-          <p className={s.cardLabel}>A pagar</p>
+        <button type="button" className={`${s.card} ${s.cardButton}`} onClick={() => setShowPayable(true)} aria-label="Ver contas a pagar">
+          <p className={s.cardLabel}>
+            A pagar <span aria-hidden="true">›</span>
+          </p>
           <p className={s.cardValue} style={{ fontSize: 20 }}>
             {money(finance.payable, hidden)}
           </p>
@@ -110,8 +117,85 @@ export function FinanceCards({
               ? `${finance.overdueCount} conta${finance.overdueCount === 1 ? "" : "s"} em atraso`
               : `${finance.payableCount} conta${finance.payableCount === 1 ? "" : "s"} até o fim do mês`}
           </p>
-        </div>
+        </button>
       </div>
+
+      <BottomSheet open={showReceived} onClose={() => setShowReceived(false)}>
+        <p style={{ fontWeight: 700, fontSize: 17, margin: "0 0 2px" }}>Recebidos — {monthLabel(finance.month)}</p>
+        <p className={s.cardHint} style={{ margin: "0 0 12px" }}>
+          {finance.receivedEntries.length} recebimento{finance.receivedEntries.length === 1 ? "" : "s"} · {money(finance.received, hidden)}
+        </p>
+        {finance.receivedEntries.length === 0 ? (
+          <p className={s.empty}>Nada recebido neste mês.</p>
+        ) : (
+          <div className={s.receivedList}>
+            {finance.receivedEntries.map((e, i) => (
+              <div key={`${e.name}-${e.date}-${i}`} className={s.receivedItem}>
+                <span className={s.receivedName}>{e.name}</span>
+                <span className={s.rowSub}>{DATE_FMT.format(new Date(e.date))}</span>
+                <div className={s.receivedLines}>
+                  {e.items.map((it, j) => (
+                    <div key={j} className={s.receivedLine}>
+                      <span>{it.description}</span>
+                      <span className={s.receivedAmount}>{money(it.amount, hidden)}</span>
+                    </div>
+                  ))}
+                  <div className={`${s.receivedLine} ${s.receivedTotal}`}>
+                    <span>Total</span>
+                    <span className={s.receivedAmount}>{money(e.amount, hidden)}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <button type="button" className={s.secondary} style={{ marginTop: 14 }} onClick={() => setShowReceived(false)}>
+          Fechar
+        </button>
+      </BottomSheet>
+
+      <BottomSheet open={showPayable} onClose={() => setShowPayable(false)}>
+        <p style={{ fontWeight: 700, fontSize: 17, margin: "0 0 2px" }}>A pagar — até o fim de {monthLabel(finance.month).toLowerCase()}</p>
+        <p className={s.cardHint} style={{ margin: "0 0 12px" }}>
+          {finance.payableCount} conta{finance.payableCount === 1 ? "" : "s"} · {money(finance.payable, hidden)}
+          {finance.overdueCount > 0 && ` · ${finance.overdueCount} em atraso`}
+        </p>
+        {finance.payableEntries.length === 0 ? (
+          <p className={s.empty}>Nenhuma conta a pagar.</p>
+        ) : (
+          <div className={s.receivedList}>
+            {finance.payableEntries.map((e, i) => (
+              <div key={`${e.dueDate}-${i}`} className={s.receivedItem}>
+                <div className={s.receivedLine} style={{ fontSize: 13 }}>
+                  <span style={{ color: e.overdue ? "var(--danger)" : undefined, fontWeight: e.overdue ? 700 : undefined }}>
+                    {formatDueDate(e.dueDate)}
+                    {e.overdue && " · em atraso"}
+                  </span>
+                </div>
+                <div className={s.receivedLine} style={{ marginTop: 2 }}>
+                  <span className={s.receivedName} style={{ fontSize: 15 }}>
+                    {e.description}
+                  </span>
+                  <span className={s.receivedAmount} style={{ fontWeight: 700, color: "var(--ink)" }}>
+                    {money(e.amount, hidden)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <button type="button" className={s.secondary} style={{ marginTop: 14 }} onClick={() => setShowPayable(false)}>
+          Fechar
+        </button>
+      </BottomSheet>
     </>
   );
 }
+
+/** "2026-12-10" → "10/12/2026" (data pura, sem fuso). */
+function formatDueDate(date: string): string {
+  const [y, m, d] = date.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+const DATE_FMT =new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });

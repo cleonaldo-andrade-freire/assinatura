@@ -520,6 +520,69 @@ textarea.field {
   margin-bottom: 12px;
 }
 
+.cardButton {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cardButton:active {
+  background: var(--surface-sunken);
+}
+
+.receivedList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.receivedItem {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.receivedName {
+  display: block;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--brand-deeper);
+}
+
+.receivedLines {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.receivedLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.receivedTotal {
+  margin-top: 2px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.receivedAmount {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .kitList {
   display: flex;
   flex-direction: column;
