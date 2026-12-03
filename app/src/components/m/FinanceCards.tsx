@@ -36,8 +36,15 @@ export function FinanceCards({
   isCurrentMonth: boolean;
 }) {
   const [hidden, setHidden] = useState(false);
-  const [showReceived, setShowReceived] = useState(false);
+  const [showReceived, setShowReceived] = useState<"mes" | "dia" | null>(null);
   const [showPayable, setShowPayable] = useState(false);
+
+  // Receita de hoje = recebidos do mês atual cuja data (Brasília) é hoje.
+  const todayKey = DAY_KEY_FMT.format(new Date());
+  const todayEntries = isCurrentMonth ? finance.receivedEntries.filter((e) => DAY_KEY_FMT.format(new Date(e.date)) === todayKey) : [];
+  const todayTotal = todayEntries.reduce((sum, e) => sum + e.amount, 0);
+  const sheetEntries = showReceived === "dia" ? todayEntries : finance.receivedEntries;
+  const sheetTotal = showReceived === "dia" ? todayTotal : finance.received;
   useEffect(() => setHidden(localStorage.getItem(HIDE_KEY) === "1"), []);
   function toggle() {
     setHidden((h) => {
@@ -69,6 +76,24 @@ export function FinanceCards({
         )}
       </div>
 
+      {isCurrentMonth && (
+        <button type="button" className={`${s.card} ${s.cardButton}`} onClick={() => setShowReceived("dia")} aria-label="Ver recebidos de hoje">
+          <p className={s.cardLabel}>
+            Receita de hoje <span aria-hidden="true">›</span>
+          </p>
+          <p className={s.cardValue} style={{ color: "var(--brand-deeper)" }}>
+            {money(todayTotal, hidden)}
+          </p>
+          <p className={s.cardHint}>
+            {todayEntries.length === 0
+              ? "nenhum recebimento ainda hoje"
+              : todayEntries.length === 1
+                ? "1 recebimento hoje"
+                : `${todayEntries.length} recebimentos hoje`}
+          </p>
+        </button>
+      )}
+
       <div className={s.card}>
         <p className={s.cardLabel}>Saldo do mês</p>
         <p className={s.cardValue} style={{ color: finance.balance < 0 ? "var(--danger)" : undefined }}>
@@ -78,7 +103,7 @@ export function FinanceCards({
       </div>
 
       <div className={s.grid2}>
-        <button type="button" className={`${s.card} ${s.cardButton}`} onClick={() => setShowReceived(true)} aria-label="Ver recebidos do mês">
+        <button type="button" className={`${s.card} ${s.cardButton}`} onClick={() => setShowReceived("mes")} aria-label="Ver recebidos do mês">
           <p className={s.cardLabel}>
             Recebido <span aria-hidden="true">›</span>
           </p>
@@ -120,16 +145,18 @@ export function FinanceCards({
         </button>
       </div>
 
-      <BottomSheet open={showReceived} onClose={() => setShowReceived(false)}>
-        <p style={{ fontWeight: 700, fontSize: 17, margin: "0 0 2px" }}>Recebidos — {monthLabel(finance.month)}</p>
-        <p className={s.cardHint} style={{ margin: "0 0 12px" }}>
-          {finance.receivedEntries.length} recebimento{finance.receivedEntries.length === 1 ? "" : "s"} · {money(finance.received, hidden)}
+      <BottomSheet open={showReceived !== null} onClose={() => setShowReceived(null)}>
+        <p style={{ fontWeight: 700, fontSize: 17, margin: "0 0 2px" }}>
+          {showReceived === "dia" ? `Recebidos hoje — ${DATE_FMT.format(new Date())}` : `Recebidos — ${monthLabel(finance.month)}`}
         </p>
-        {finance.receivedEntries.length === 0 ? (
-          <p className={s.empty}>Nada recebido neste mês.</p>
+        <p className={s.cardHint} style={{ margin: "0 0 12px" }}>
+          {sheetEntries.length} recebimento{sheetEntries.length === 1 ? "" : "s"} · {money(sheetTotal, hidden)}
+        </p>
+        {sheetEntries.length === 0 ? (
+          <p className={s.empty}>{showReceived === "dia" ? "Nada recebido hoje." : "Nada recebido neste mês."}</p>
         ) : (
           <div className={s.receivedList}>
-            {finance.receivedEntries.map((e, i) => (
+            {sheetEntries.map((e, i) => (
               <div key={`${e.name}-${e.date}-${i}`} className={s.receivedItem}>
                 <span className={s.receivedName}>{e.name}</span>
                 <span className={s.rowSub}>{DATE_FMT.format(new Date(e.date))}</span>
@@ -149,7 +176,7 @@ export function FinanceCards({
             ))}
           </div>
         )}
-        <button type="button" className={s.secondary} style={{ marginTop: 14 }} onClick={() => setShowReceived(false)}>
+        <button type="button" className={s.secondary} style={{ marginTop: 14 }} onClick={() => setShowReceived(null)}>
           Fechar
         </button>
       </BottomSheet>
@@ -198,4 +225,5 @@ function formatDueDate(date: string): string {
   return `${d}/${m}/${y}`;
 }
 
-const DATE_FMT =new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });
+const DAY_KEY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+const DATE_FMT = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Sao_Paulo" });
