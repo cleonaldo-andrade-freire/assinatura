@@ -44,6 +44,17 @@ export default async function MobileHome({ searchParams }: { searchParams: { mes
     .lt("scheduled_at", toIso)
     .order("scheduled_at", { ascending: true })
     .limit(1);
+  // Anamneses respondidas hoje — a dentista abre e lê antes de atender.
+  const { fromIso: todayFromIso } = brDayRangeUtc(brDateOnly());
+  const { data: filledToday } = await supabase
+    .from("anamneses")
+    .select("id, patient_name, filled_at")
+    .eq("clinic_id", clinic.id)
+    .gte("filled_at", todayFromIso)
+    .order("filled_at", { ascending: false })
+    .limit(20);
+  const answeredToday = (filledToday ?? []) as { id: string; patient_name: string; filled_at: string }[];
+
   const next = nextData?.[0] as
     | { id: string; patient_id: string | null; patient_name: string; scheduled_at: string; status: string }
     | undefined;
@@ -60,6 +71,29 @@ export default async function MobileHome({ searchParams }: { searchParams: { mes
             <strong style={{ display: "block" }}>
               {brTime(next.scheduled_at)} · {next.patient_name}
             </strong>
+          </span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
+
+      {answeredToday.length > 0 && (
+        <a
+          href={answeredToday.length === 1 ? `/m/anamneses/${answeredToday[0].id}` : "/m/anamneses"}
+          className={s.alertCard}
+          style={{ background: "var(--brand-tint)", borderColor: "var(--brand-bright)" }}
+        >
+          <span style={{ fontSize: 26 }}>📝</span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <strong style={{ display: "block" }}>
+              {answeredToday.length === 1
+                ? `${answeredToday[0].patient_name} respondeu a anamnese`
+                : `${answeredToday.length} anamneses respondidas hoje`}
+            </strong>
+            <span className={s.cardHint} style={{ margin: 0 }}>
+              {answeredToday.length === 1
+                ? `às ${brTime(answeredToday[0].filled_at)} · toque para ler`
+                : `última: ${answeredToday[0].patient_name}, às ${brTime(answeredToday[0].filled_at)}`}
+            </span>
           </span>
           <span aria-hidden="true">›</span>
         </a>

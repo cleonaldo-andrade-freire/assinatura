@@ -88,6 +88,10 @@ export function MobileAppShell({
 
       <BottomSheet open={menuOpen} onClose={() => setMenuOpen(false)}>
         <div className={s.list}>
+          <a href="/m/anamneses" className={s.row}>
+            📝 <span className={s.rowMain}>Anamneses</span>
+            <span aria-hidden="true">›</span>
+          </a>
           <button type="button" className={s.row} onClick={logout}>
             ↩︎ <span className={s.rowMain}>Sair</span>
           </button>

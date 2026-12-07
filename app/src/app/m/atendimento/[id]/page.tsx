@@ -81,6 +81,23 @@ export default async function MobileAtendimento({ params }: { params: { id: stri
   const patient = patientRes.data as { id: string; name: string; cpf: string | null; phone: string | null } | null;
   if (!patient) notFound();
 
+  // Última anamnese respondida do paciente (mesma chave da ficha na web: o
+  // telefone; o CPF cobre quem mudou de número), pra ler antes de atender.
+  const keys = [patient.phone ? `patient_phone.eq."${patient.phone.replace(/"/g, "")}"` : null, patient.cpf ? `patient_cpf.eq."${patient.cpf.replace(/"/g, "")}"` : null].filter(
+    Boolean
+  );
+  const { data: anamnesisData } = keys.length
+    ? await supabase
+        .from("anamneses")
+        .select("id, filled_at")
+        .eq("clinic_id", clinic.id)
+        .not("filled_at", "is", null)
+        .or(keys.join(","))
+        .order("filled_at", { ascending: false })
+        .limit(1)
+    : { data: [] };
+  const lastAnamnesis = (anamnesisData?.[0] as { id: string; filled_at: string } | undefined) ?? null;
+
   return (
     <AtendimentoFlow
       clinicId={clinic.id}
@@ -92,6 +109,7 @@ export default async function MobileAtendimento({ params }: { params: { id: stri
       catalog={catalog}
       priceTableName={defaultTable?.name ?? null}
       consentConfigured={clinicHasConfiguredConsentTerm(clinic)}
+      anamnesis={lastAnamnesis ? { id: lastAnamnesis.id, filledAt: lastAnamnesis.filled_at } : null}
     />
   );
 }

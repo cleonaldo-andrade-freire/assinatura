@@ -5,18 +5,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ClinicShell } from "@/components/clinic/ClinicShell";
 import { AnamnesisActions } from "@/components/AnamnesisActions";
 import { formatTimestampBR, formatBRDateTime } from "@/lib/date";
+import { answerColor } from "@/lib/anamnesisView";
 import type { Anamnesis, Signature } from "@/lib/database.types";
 import styles from "@/styles/shell.module.css";
 
-/** Sim = verde, Não = vermelho — só quando a resposta começa exatamente
- * assim (ex.: "Sim Obs: ..."); respostas livres ("Nenhuma dor") ficam com a
- * cor padrão. */
-function answerColor(answer: string): string | undefined {
-  const trimmed = answer.trim();
-  if (/^sim\b/i.test(trimmed)) return "var(--brand)";
-  if (/^não\b/i.test(trimmed)) return "var(--danger)";
-  return undefined;
-}
 
 function detailRow(label: string, value: React.ReactNode) {
   return (

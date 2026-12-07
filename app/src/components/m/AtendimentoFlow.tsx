@@ -50,6 +50,7 @@ export function AtendimentoFlow({
   catalog,
   priceTableName,
   consentConfigured,
+  anamnesis = null,
 }: {
   clinicId: string;
   appointmentId: string;
@@ -60,6 +61,8 @@ export function AtendimentoFlow({
   catalog: CatalogItem[];
   priceTableName: string | null;
   consentConfigured: boolean;
+  /** Última anamnese respondida do paciente, se houver. */
+  anamnesis?: { id: string; filledAt: string } | null;
 }) {
   const draftKey = `m:atend:${appointmentId}`;
   const [treatments, setTreatments] = useState(initialTreatments);
@@ -227,6 +230,30 @@ export function AtendimentoFlow({
           </span>
         </span>
       </div>
+
+      {anamnesis && (
+        <a
+          href={`/m/anamneses/${anamnesis.id}?voltar=${encodeURIComponent(`/m/atendimento/${appointmentId}`)}`}
+          className={s.row}
+          style={{ marginBottom: 14 }}
+        >
+          <span style={{ fontSize: 22 }} aria-hidden="true">
+            📝
+          </span>
+          <span className={s.rowMain}>
+            <span className={s.rowTitle}>Ver anamnese</span>
+            <span className={s.rowSub}>
+              Respondida em{" "}
+              {new Date(anamnesis.filledAt).toLocaleString("pt-BR", {
+                timeZone: "America/Sao_Paulo",
+                dateStyle: "short",
+                timeStyle: "short",
+              })}
+            </span>
+          </span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
 
       {error && <div className={s.error}>{error}</div>}
 
