@@ -137,7 +137,7 @@ const STEPS = [
   { title: "Fica tudo no seu painel", text: "Agenda, prontuário, financeiro e documentos organizados, sem papel." },
 ];
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: { site?: string } }) {
   const supabase = await createSupabaseServerClient();
   const [
     {
@@ -146,9 +146,12 @@ export default async function HomePage() {
     plans,
   ] = await Promise.all([supabase.auth.getUser(), getActivePlans(supabase)]);
 
+  // Já logado: vai direto pro sistema, sem mostrar a landing.
+  // `?site=1` ainda deixa ver a página pública estando logado.
+  if (user && searchParams.site !== "1") return <LoggedInHomeRedirect />;
+
   return (
     <div className={styles.page}>
-      {user && <LoggedInHomeRedirect />}
       <header className={styles.header}>
         <div className={styles.container} style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span className={styles.brand}>DentalAgil</span>
