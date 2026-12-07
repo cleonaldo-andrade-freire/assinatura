@@ -22,6 +22,16 @@ export interface MonthFinance {
   receivedEntries: ReceivedEntry[];
   /** Contas do quadro "A pagar", por vencimento (atrasadas primeiro). */
   payableEntries: PayableEntry[];
+  /** Despesas pagas no mês (mais recente primeiro). */
+  paidExpenseEntries: PaidExpenseEntry[];
+}
+
+export interface PaidExpenseEntry {
+  /** paid_at do pagamento. */
+  date: string;
+  description: string;
+  category: string | null;
+  amount: number;
 }
 
 export interface PayableEntry {
@@ -114,7 +124,14 @@ async function monthTotals(supabase: SupabaseClient, clinicId: string, month: st
           .gte("paid_at", start)
           .lt("paid_at", end)
       : Promise.resolve({ data: [] as { amount: unknown; paid_at: unknown; room_tenants: unknown }[] }),
-    supabase.from("expenses").select("amount").eq("clinic_id", clinicId).eq("status", "pago").gte("paid_at", start).lt("paid_at", end),
+    supabase
+      .from("expenses")
+      .select("amount, paid_at, description, category")
+      .eq("clinic_id", clinicId)
+      .eq("status", "pago")
+      .gte("paid_at", start)
+      .lt("paid_at", end)
+      .order("paid_at", { ascending: false }),
   ]);
   const received = sum(debits.data) + sum(rentals.data);
   const expensesPaid = sum(expenses.data);
@@ -134,7 +151,13 @@ async function monthTotals(supabase: SupabaseClient, clinicId: string, month: st
       items: [{ description: "Aluguel da sala", amount: Number(r.amount) }],
     })),
   ]);
-  return { received, expensesPaid, balance: received - expensesPaid, receivedEntries };
+  const paidExpenseEntries: PaidExpenseEntry[] = (expenses.data ?? []).map((e) => ({
+    date: e.paid_at as string,
+    description: (e.description as string) || "Despesa",
+    category: (e.category as string | null) ?? null,
+    amount: Number(e.amount),
+  }));
+  return { received, expensesPaid, balance: received - expensesPaid, receivedEntries, paidExpenseEntries };
 }
 
 export async function getMonthFinance(

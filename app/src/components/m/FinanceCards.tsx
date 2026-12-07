@@ -38,6 +38,7 @@ export function FinanceCards({
   const [hidden, setHidden] = useState(false);
   const [showReceived, setShowReceived] = useState<"mes" | "dia" | null>(null);
   const [showPayable, setShowPayable] = useState(false);
+  const [showPaid, setShowPaid] = useState(false);
 
   // Receita de hoje = recebidos do mês atual cuja data (Brasília) é hoje.
   const todayKey = DAY_KEY_FMT.format(new Date());
@@ -112,12 +113,17 @@ export function FinanceCards({
           </p>
           <Change current={finance.received} previous={previous.received} />
         </button>
-        <div className={s.card}>
-          <p className={s.cardLabel}>Despesas pagas</p>
+        <button type="button" className={`${s.card} ${s.cardButton}`} onClick={() => setShowPaid(true)} aria-label="Ver despesas pagas do mês">
+          <p className={s.cardLabel}>
+            Despesas pagas <span aria-hidden="true">›</span>
+          </p>
           <p className={s.cardValue} style={{ fontSize: 20, color: "var(--danger)" }}>
             {money(finance.expensesPaid, hidden)}
           </p>
-        </div>
+          <p className={s.cardHint}>
+            {finance.paidExpenseEntries.length} despesa{finance.paidExpenseEntries.length === 1 ? "" : "s"} no mês
+          </p>
+        </button>
       </div>
 
       <div className={s.grid2}>
@@ -177,6 +183,41 @@ export function FinanceCards({
           </div>
         )}
         <button type="button" className={s.secondary} style={{ marginTop: 14 }} onClick={() => setShowReceived(null)}>
+          Fechar
+        </button>
+      </BottomSheet>
+
+      <BottomSheet open={showPaid} onClose={() => setShowPaid(false)}>
+        <p style={{ fontWeight: 700, fontSize: 17, margin: "0 0 2px" }}>Despesas pagas — {monthLabel(finance.month)}</p>
+        <p className={s.cardHint} style={{ margin: "0 0 12px" }}>
+          {finance.paidExpenseEntries.length} despesa{finance.paidExpenseEntries.length === 1 ? "" : "s"} ·{" "}
+          <span style={{ color: "var(--danger)", fontWeight: 600 }}>{money(finance.expensesPaid, hidden)}</span>
+        </p>
+        {finance.paidExpenseEntries.length === 0 ? (
+          <p className={s.empty}>Nenhuma despesa paga neste mês.</p>
+        ) : (
+          <div className={s.receivedList}>
+            {finance.paidExpenseEntries.map((e, i) => (
+              <div key={`${e.date}-${i}`} className={s.receivedItem}>
+                <div className={s.receivedLine} style={{ fontSize: 13 }}>
+                  <span>
+                    {DATE_FMT.format(new Date(e.date))}
+                    {e.category && ` · ${e.category}`}
+                  </span>
+                </div>
+                <div className={s.receivedLine} style={{ marginTop: 2 }}>
+                  <span className={s.receivedName} style={{ fontSize: 15 }}>
+                    {e.description}
+                  </span>
+                  <span className={s.receivedAmount} style={{ fontWeight: 700, color: "var(--danger)" }}>
+                    {money(e.amount, hidden)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <button type="button" className={s.secondary} style={{ marginTop: 14 }} onClick={() => setShowPaid(false)}>
           Fechar
         </button>
       </BottomSheet>
