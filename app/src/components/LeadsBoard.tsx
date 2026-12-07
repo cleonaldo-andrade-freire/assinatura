@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ToastStack, useToasts } from "@/components/ui/Toast";
 import { PatientAvatar } from "@/components/PatientAvatar";
+import { LeadRevenueModal } from "@/components/LeadRevenueModal";
 import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
   LEAD_BOARD_STATUSES,
@@ -100,6 +101,12 @@ export function LeadsBoard({
   const [dragOverStatus, setDragOverStatus] = useState<LeadStatus | null>(null);
   const [moving, setMoving] = useState(false);
   const [openLead, setOpenLead] = useState<Lead | null>(null);
+  // Lead convertido (só a dona vê o financeiro): o clique abre quanto rendeu.
+  const [revenueLead, setRevenueLead] = useState<Lead | null>(null);
+  function openLeadRow(lead: Lead) {
+    if (role === "owner" && conversions[lead.id]) setRevenueLead(lead);
+    else setOpenLead(lead);
+  }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -384,7 +391,7 @@ export function LeadsBoard({
                   clinicId={clinicId}
                   lead={lead}
                   conversion={conversions[lead.id]}
-                  onClick={() => setOpenLead(lead)}
+                  onClick={() => openLeadRow(lead)}
                   trailing={
                     <span style={{ fontSize: 12, color: "var(--ink-faint)" }} title="Primeiro contato pelo WhatsApp">
                       contato {leadDateLabel(lead.created_at)}
@@ -435,7 +442,7 @@ export function LeadsBoard({
                   setDraggingId(null);
                   setDragOverStatus(null);
                 }}
-                onClick={() => setOpenLead(lead)}
+                onClick={() => openLeadRow(lead)}
                 action={
                   <button
                     type="button"
@@ -500,7 +507,7 @@ export function LeadsBoard({
                   setDraggingId(null);
                   setDragOverStatus(null);
                 }}
-                onClick={() => setOpenLead(lead)}
+                onClick={() => openLeadRow(lead)}
                 trailing={<span style={{ fontSize: 12, color: "var(--ink-faint)" }}>{leadDateLabel(lead.created_at)}</span>}
               />
             ))
@@ -537,7 +544,7 @@ export function LeadsBoard({
                     clinicId={clinicId}
                     lead={lead}
                     conversion={conversions[lead.id]}
-                    onClick={() => setOpenLead(lead)}
+                    onClick={() => openLeadRow(lead)}
                     trailing={
                       <button
                         type="button"
@@ -564,6 +571,18 @@ export function LeadsBoard({
         )}
       </div>
         </>
+      )}
+
+      {revenueLead && (
+        <LeadRevenueModal
+          clinicId={clinicId}
+          lead={revenueLead}
+          onClose={() => setRevenueLead(null)}
+          onOpenConversation={() => {
+            setOpenLead(revenueLead);
+            setRevenueLead(null);
+          }}
+        />
       )}
 
       {openLead && (

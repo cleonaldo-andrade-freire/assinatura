@@ -50,6 +50,10 @@ export function FinancialEntriesModal({
   title,
   entries,
   danger = false,
+  loading = false,
+  emptyText = "Nenhum lançamento no período.",
+  footer,
+  actions,
 }: {
   open: boolean;
   onClose: () => void;
@@ -57,6 +61,12 @@ export function FinancialEntriesModal({
   entries: FinancialEntry[];
   /** Despesas: cartões de data/descrição/valor, valores em vermelho. */
   danger?: boolean;
+  loading?: boolean;
+  emptyText?: string;
+  /** Linha extra abaixo da lista (ex.: total em aberto do paciente). */
+  footer?: React.ReactNode;
+  /** Botões extras ao lado do "Fechar". */
+  actions?: React.ReactNode;
 }) {
   useEscapeToClose(onClose, open);
   if (!open || typeof document === "undefined") return null;
@@ -100,8 +110,10 @@ export function FinancialEntriesModal({
         </p>
 
         <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, paddingRight: 2 }}>
-          {count === 0 ? (
-            <div className={styles.emptyState}>Nenhum lançamento no período.</div>
+          {loading ? (
+            <div className={styles.emptyState}>Carregando…</div>
+          ) : count === 0 ? (
+            <div className={styles.emptyState}>{emptyText}</div>
           ) : danger ? (
             expenses.map((e) => (
               <div key={e.id} style={cardStyle}>
@@ -143,7 +155,10 @@ export function FinancialEntriesModal({
           )}
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+        {footer && <div style={{ marginTop: 12 }}>{footer}</div>}
+
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 14 }}>
+          {actions}
           <button type="button" onClick={onClose} className={`${styles.btn} ${styles.btnGhost}`}>
             Fechar
           </button>
