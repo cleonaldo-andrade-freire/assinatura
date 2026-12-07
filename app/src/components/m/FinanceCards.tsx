@@ -114,7 +114,7 @@ export function FinanceCards({
         </button>
         <div className={s.card}>
           <p className={s.cardLabel}>Despesas pagas</p>
-          <p className={s.cardValue} style={{ fontSize: 20 }}>
+          <p className={s.cardValue} style={{ fontSize: 20, color: "var(--danger)" }}>
             {money(finance.expensesPaid, hidden)}
           </p>
         </div>
@@ -134,7 +134,7 @@ export function FinanceCards({
           <p className={s.cardLabel}>
             A pagar <span aria-hidden="true">›</span>
           </p>
-          <p className={s.cardValue} style={{ fontSize: 20 }}>
+          <p className={s.cardValue} style={{ fontSize: 20, color: "var(--danger)" }}>
             {money(finance.payable, hidden)}
           </p>
           <p className={`${s.cardHint} ${finance.overdueCount > 0 ? s.down : ""}`}>
