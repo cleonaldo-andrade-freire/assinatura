@@ -7,13 +7,8 @@ import { NewLeadButton } from "@/components/NewLeadButton";
 import { LeadsExportButton } from "@/components/LeadsExportButton";
 import { LEAD_BOARD_STATUSES, backfillLeadNamesFromPatients } from "@/lib/leads";
 import type { Lead } from "@/lib/database.types";
-import {
-  CONVERSION_APPOINTMENT_STATUSES,
-  computeLeadConversions,
-  type ConversionAppointment,
-  type ConversionLead,
-  type LeadConversion,
-} from "@/lib/leadConversion";
+import type { LeadConversion } from "@/lib/leadConversion";
+import { loadLeadConversions, parseConversionFilter } from "@/lib/leadConversionData";
 import styles from "@/styles/shell.module.css";
 
 /** Lead 'scheduled' mais antigo que isto sai do quadro sozinho no próximo
@@ -72,29 +67,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: { conv
   ]);
 
   // Conversão: TODOS os leads (não só os 50 das listas) × TODO o histórico de
-  // agendamentos válidos — o histórico anterior aos leads é o que diz quem já
-  // era paciente (esse não conta como conversão).
-  const allLeads = await fetchAllRows<ConversionLead>((from, to) =>
-    supabase
-      .from("leads")
-      .select("id, patient_phone, created_at")
-      .eq("clinic_id", clinic.id)
-      .order("created_at", { ascending: true })
-      .range(from, to)
-  );
-  const appointments =
-    allLeads.length > 0
-      ? await fetchAllRows<ConversionAppointment>((from, to) =>
-          supabase
-            .from("appointments")
-            .select("patient_phone, status, scheduled_at, created_at")
-            .eq("clinic_id", clinic.id)
-            .in("status", CONVERSION_APPOINTMENT_STATUSES)
-            .order("created_at", { ascending: true })
-            .range(from, to)
-        )
-      : [];
-  const { conversions: conversionMap, newContacts } = computeLeadConversions(allLeads, appointments);
+  // agendamentos válidos (ver leadConversionData).
+  const { conversions: conversionMap, newContacts } = await loadLeadConversions(supabase, clinic.id);
   const conversions: Record<string, LeadConversion> = Object.fromEntries(conversionMap);
   const conversionStats = {
     total: newContacts,
@@ -104,9 +78,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: { conv
 
   // Filtro "só conversões" (?conv=AAAA-MM ou ?conv=todas): carrega os leads
   // convertidos completos, inclusive os que não cabem nas listas de 50.
-  const convParam = searchParams.conv;
-  const conversionFilter =
-    convParam === "todas" || (convParam && /^\d{4}-\d{2}$/.test(convParam)) ? convParam : null;
+  const conversionFilter = parseConversionFilter(searchParams.conv);
   let conversionLeads: Lead[] = [];
   if (conversionFilter) {
     const ids = Object.entries(conversions)
@@ -180,19 +152,4 @@ export default async function LeadsPage({ searchParams }: { searchParams: { conv
       )}
     </ClinicShell>
   );
-}
-
-/** O Supabase devolve no máximo 1000 linhas por consulta — pagina até acabar. */
-async function fetchAllRows<T>(
-  query: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>
-): Promise<T[]> {
-  const PAGE = 1000;
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await query(from, from + PAGE - 1);
-    if (error || !data) break;
-    rows.push(...(data as T[]));
-    if (data.length < PAGE) break;
-  }
-  return rows;
 }

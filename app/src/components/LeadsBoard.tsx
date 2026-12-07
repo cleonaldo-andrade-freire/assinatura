@@ -353,7 +353,18 @@ export function LeadsBoard({
             <p className={styles.panelHeaderTitle}>
               Conversões — {conversionFilter === "todas" ? "todos os meses" : conversionMonthLabel(conversionFilter)}
             </p>
-            <span className={styles.kanbanColumnCount}>{conversionLeads.length}</span>
+            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              {conversionLeads.length > 0 && (
+                <a
+                  href={`/api/clinics/${clinicId}/leads/export?conv=${conversionFilter}`}
+                  className={`${styles.btn} ${styles.btnGhost}`}
+                  style={{ fontSize: 12.5 }}
+                >
+                  Exportar convertidos (CSV)
+                </a>
+              )}
+              <span className={styles.kanbanColumnCount}>{conversionLeads.length}</span>
+            </div>
           </div>
           <div className={styles.panelBody} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {conversionLeads.length > 0 && (

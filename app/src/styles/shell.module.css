@@ -1789,3 +1789,27 @@ a.agendaRentalBlock:hover {
   font-size: 11px;
   color: var(--ink-faint);
 }
+
+/* ============================== Impressão ============================== */
+/* Relatórios (Financeiro → Relatório do mês) saem pelo "Imprimir / PDF" do
+   navegador: some o menu lateral e os botões, o conteúdo usa a folha toda. */
+@media print {
+  .sidebar,
+  .noPrint {
+    display: none !important;
+  }
+  .shell {
+    display: block;
+    min-height: 0;
+  }
+  .pageHeader {
+    padding: 0 0 12px;
+  }
+  .content {
+    padding: 0;
+  }
+  .panel {
+    box-shadow: none;
+    break-inside: auto;
+  }
+}

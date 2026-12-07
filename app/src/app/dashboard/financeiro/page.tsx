@@ -194,8 +194,11 @@ export default async function DespesasPage({
               Locação da sala
             </a>
           )}
+          <a href={`/dashboard/financeiro/relatorio?mes=${month}`} className={`${styles.btn} ${styles.btnGhost}`}>
+            Relatório do mês
+          </a>
           <a href={exportHref} className={`${styles.btn} ${styles.btnGhost}`}>
-            Exportar CSV
+            Exportar despesas
           </a>
           <NewExpenseModal clinicId={clinic.id} categoryOptions={categoryOptions} />
         </div>

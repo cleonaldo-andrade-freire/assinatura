@@ -3,6 +3,8 @@ import { getCurrentClinic } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LEAD_STATUS_LABEL } from "@/lib/leads";
 import type { Lead, LeadMessage } from "@/lib/database.types";
+import { LEAD_CONVERSION_LABEL, conversionMonthLabel, type LeadConversion } from "@/lib/leadConversion";
+import { loadLeadConversions, parseConversionFilter } from "@/lib/leadConversionData";
 
 const EXPORT_ROW_LIMIT = 2000;
 
@@ -32,6 +34,10 @@ function brShort(iso: string): string {
 }
 
 /**
+ * Com `?conv=AAAA-MM` (ou `?conv=todas`): só os leads que CONVERTERAM naquele
+ * mês — mês do primeiro agendamento, mesma régua do filtro da tela — com as
+ * colunas da conversão. Sem `conv`, o export completo abaixo.
+ *
  * Exporta os leads (todos os status, incluindo arquivados) criados a partir de
  * `?desde=AAAA-MM-DD` — uma linha por lead, com a conversa inteira numa célula.
  * Pro gestor de tráfego cruzar volume/conversão com as campanhas. CSV com
@@ -49,15 +55,35 @@ export async function GET(req: NextRequest, { params }: { params: { clinicId: st
   const desdeISO = new Date(`${desde}T00:00:00-03:00`).toISOString();
 
   const supabase = await createSupabaseServerClient();
+  const conv = parseConversionFilter(req.nextUrl.searchParams.get("conv"));
 
-  const { data: leadsData } = await supabase
-    .from("leads")
-    .select("*")
-    .eq("clinic_id", clinic.id)
-    .gte("created_at", desdeISO)
-    .order("created_at", { ascending: false })
-    .limit(EXPORT_ROW_LIMIT);
-  const leads = (leadsData as Lead[]) ?? [];
+  let leads: Lead[] = [];
+  let conversions = new Map<string, LeadConversion>();
+  if (conv) {
+    conversions = (await loadLeadConversions(supabase, clinic.id)).conversions;
+    const ids = [...conversions.entries()]
+      .filter(([, c]) => conv === "todas" || c.month === conv)
+      .map(([id]) => id);
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data } = await supabase
+        .from("leads")
+        .select("*")
+        .eq("clinic_id", clinic.id)
+        .in("id", ids.slice(i, i + 200));
+      leads.push(...((data as Lead[]) ?? []));
+    }
+    // Ordem do relatório: pela data do primeiro agendamento.
+    leads.sort((a, b) => conversions.get(a.id)!.appointmentAt.localeCompare(conversions.get(b.id)!.appointmentAt));
+  } else {
+    const { data: leadsData } = await supabase
+      .from("leads")
+      .select("*")
+      .eq("clinic_id", clinic.id)
+      .gte("created_at", desdeISO)
+      .order("created_at", { ascending: false })
+      .limit(EXPORT_ROW_LIMIT);
+    leads = (leadsData as Lead[]) ?? [];
+  }
 
   const byLead = new Map<string, LeadMessage[]>();
   if (leads.length > 0) {
@@ -76,7 +102,9 @@ export async function GET(req: NextRequest, { params }: { params: { clinicId: st
     }
   }
 
+  const convHeader = conv ? ["Mês da conversão", "1º agendamento", "Situação da conversão"] : [];
   const header = [
+    ...convHeader,
     "Criado em",
     "Nome",
     "Telefone",
@@ -94,8 +122,11 @@ export async function GET(req: NextRequest, { params }: { params: { clinicId: st
     const msgs = byLead.get(lead.id) ?? [];
     const firstPatient = msgs.find((m) => m.role === "patient")?.content ?? "";
     const conversa = msgs.map((m) => `[${brShort(m.created_at)}] ${SENDER[m.role]}: ${m.content}`).join("\n");
+    const c = conversions.get(lead.id);
+    const convCols = conv && c ? [conversionMonthLabel(c.month), brDateTime(c.appointmentAt), LEAD_CONVERSION_LABEL[c.kind]] : [];
     lines.push(
       [
+        ...convCols,
         brDateTime(lead.created_at),
         lead.patient_name ?? "",
         lead.patient_phone,
@@ -116,7 +147,7 @@ export async function GET(req: NextRequest, { params }: { params: { clinicId: st
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="leads-desde-${desde}.csv"`,
+      "Content-Disposition": `attachment; filename="${conv ? `leads-convertidos-${conv}` : `leads-desde-${desde}`}.csv"`,
     },
   });
 }
