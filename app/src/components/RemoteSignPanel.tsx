@@ -69,7 +69,11 @@ export function RemoteSignPanel({
 
   useEffect(() => {
     loadAgent();
+    // Atualiza o status do PC de casa enquanto a tela está aberta (senão fica
+    // mostrando o estado de quando a página abriu).
+    const refresh = setInterval(loadAgent, 15000);
     return () => {
+      clearInterval(refresh);
       if (timer.current) clearTimeout(timer.current);
     };
   }, [loadAgent]);
@@ -314,7 +318,10 @@ export function RemoteSignPanel({
             ? `🟢 PC de casa online${agent.certHolder ? ` — ${agent.certHolder}` : ""}`
             : "Verificando o PC de casa…"}
       </p>
-      {agent?.online && agent.lastError && (
+      {/* Só problemas de configuração do PC (PIN, certificado). Resultado de um
+          pedido anterior ("expirado: …", "recusado: …") já aparece no próprio
+          documento e aqui só confundia com o documento atual. */}
+      {agent?.online && agent.lastError && !/^(expirado|recusado|erro):/i.test(agent.lastError) && (
         <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--warn)" }}>⚠️ {agent.lastError}</p>
       )}
     </div>
