@@ -8,6 +8,13 @@ import { BatchSignPanel, type BatchItem } from "@/components/m/BatchSignPanel";
 import type { Certificate, Prescription } from "@/lib/database.types";
 import s from "@/components/m/mobileApp.module.css";
 import { DOC_BADGE } from "@/components/m/docBadge";
+import { ANAMNESIS_STATE_LABEL, anamnesisState, type AnamnesisState } from "@/lib/anamnesisView";
+
+const ANAMNESIS_BADGE: Record<AnamnesisState, string> = {
+  assinada: s.badgeOk,
+  respondida: s.badgeWarn,
+  aguardando: s.badgeInfo,
+};
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +22,13 @@ const PENDING: DocumentStatus[] = ["pendente_assinatura", "falha"];
 const LIMIT = 40;
 
 interface Row {
-  type: "certificate" | "prescription";
+  type: "certificate" | "prescription" | "anamnesis";
   id: string;
   patient: string;
   summary: string;
-  status: DocumentStatus;
+  badgeLabel: string;
+  badgeClass: string;
+  /** Data de ordenação: emissão do documento; pra anamnese, quando o paciente respondeu. */
   createdAt: string;
 }
 
@@ -47,9 +56,19 @@ export default async function MobileDocs({ searchParams }: { searchParams: { fil
     certQuery = certQuery.in("status", PENDING);
     rxQuery = rxQuery.in("status", PENDING);
   }
-  const [certs, rxs, evolutionsRes] = await Promise.all([
+  // Anamneses entram só em "Todos": quem assina é o paciente, não a dentista.
+  const anamnesesQuery = onlyPending
+    ? Promise.resolve({ data: [] as { id: string; patient_name: string; created_at: string; filled_at: string | null }[] })
+    : supabase
+        .from("anamneses")
+        .select("id, patient_name, created_at, filled_at")
+        .eq("clinic_id", clinic.id)
+        .order("created_at", { ascending: false })
+        .limit(LIMIT);
+  const [certs, rxs, anamnesesRes, evolutionsRes] = await Promise.all([
     certQuery,
     rxQuery,
+    anamnesesQuery,
     // Evoluções que o paciente já assinou e esperam a assinatura ICP-Brasil da dentista.
     supabase
       .from("treatment_evolutions")
@@ -72,13 +91,26 @@ export default async function MobileDocs({ searchParams }: { searchParams: { fil
     subtitle: `Evolução de ${formatDateOnlyBR(e.evolution_date)}`,
   }));
 
+  const anamneses = (anamnesesRes.data ?? []) as { id: string; patient_name: string; created_at: string; filled_at: string | null }[];
+  const { data: anamnesisSigs } = anamneses.length
+    ? await supabase
+        .from("signatures")
+        .select("anamnesis_id")
+        .in(
+          "anamnesis_id",
+          anamneses.map((a) => a.id)
+        )
+    : { data: [] as { anamnesis_id: string }[] };
+  const signedAnamneses = new Set((anamnesisSigs ?? []).map((x) => x.anamnesis_id as string));
+
   const rows: Row[] = [
     ...((certs.data ?? []) as Certificate[]).map((c) => ({
       type: "certificate" as const,
       id: c.id,
       patient: c.patient_name,
       summary: `Atestado · ${certificateSummary(c)}`,
-      status: c.status as DocumentStatus,
+      badgeLabel: DOCUMENT_STATUS_LABEL[c.status as DocumentStatus] ?? c.status,
+      badgeClass: DOC_BADGE[c.status as DocumentStatus] ?? s.badgeInfo,
       createdAt: c.created_at,
     })),
     ...((rxs.data ?? []) as Prescription[]).map((p) => ({
@@ -86,9 +118,22 @@ export default async function MobileDocs({ searchParams }: { searchParams: { fil
       id: p.id,
       patient: p.patient_name,
       summary: `Receituário · ${p.items.length} ${p.items.length === 1 ? "item" : "itens"}`,
-      status: p.status as DocumentStatus,
+      badgeLabel: DOCUMENT_STATUS_LABEL[p.status as DocumentStatus] ?? p.status,
+      badgeClass: DOC_BADGE[p.status as DocumentStatus] ?? s.badgeInfo,
       createdAt: p.created_at,
     })),
+    ...anamneses.map((a) => {
+      const state = anamnesisState(a.filled_at, signedAnamneses.has(a.id));
+      return {
+        type: "anamnesis" as const,
+        id: a.id,
+        patient: a.patient_name,
+        summary: a.filled_at ? "Anamnese · respondida" : "Anamnese · enviada",
+        badgeLabel: state === "respondida" ? "Falta assinar" : ANAMNESIS_STATE_LABEL[state],
+        badgeClass: ANAMNESIS_BADGE[state],
+        createdAt: a.filled_at ?? a.created_at,
+      };
+    }),
   ]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, LIMIT);
@@ -119,15 +164,19 @@ export default async function MobileDocs({ searchParams }: { searchParams: { fil
       ) : (
         <div className={s.list}>
           {rows.map((r) => (
-            <a key={`${r.type}-${r.id}`} href={`/m/docs/${r.type}/${r.id}`} className={s.row}>
-              <span aria-hidden="true">{r.type === "certificate" ? "📋" : "💊"}</span>
+            <a
+              key={`${r.type}-${r.id}`}
+              href={r.type === "anamnesis" ? `/m/anamneses/${r.id}?voltar=%2Fm%2Fdocs` : `/m/docs/${r.type}/${r.id}`}
+              className={s.row}
+            >
+              <span aria-hidden="true">{r.type === "certificate" ? "📋" : r.type === "prescription" ? "💊" : "📝"}</span>
               <span className={s.rowMain}>
                 <span className={s.rowTitle}>{r.patient}</span>
                 <span className={s.rowSub}>
                   {r.summary} · {formatTimestampBR(r.createdAt)}
                 </span>
               </span>
-              <span className={`${s.badge} ${DOC_BADGE[r.status] ?? s.badgeInfo}`}>{DOCUMENT_STATUS_LABEL[r.status] ?? r.status}</span>
+              <span className={`${s.badge} ${r.badgeClass}`}>{r.badgeLabel}</span>
             </a>
           ))}
         </div>

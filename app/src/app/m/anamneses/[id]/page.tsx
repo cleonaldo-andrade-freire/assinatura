@@ -37,8 +37,10 @@ export default async function MobileAnamnesisDetail({
   const signature = sig as { id: string; signed_at_server: string; dentist_signature_status: string } | null;
   const state = anamnesisState(anamnesis.filled_at, !!signature);
 
-  // Volta pro atendimento quando veio de lá; senão pra lista.
-  const back = searchParams.voltar && /^\/m\/atendimento\/[0-9a-f-]{36}$/i.test(searchParams.voltar) ? searchParams.voltar : null;
+  // Volta pra onde veio (atendimento ou Documentos); senão pra lista de anamneses.
+  const v = searchParams.voltar ?? "";
+  const back = /^\/m\/atendimento\/[0-9a-f-]{36}$/i.test(v) || v === "/m/docs" ? v : null;
+  const backLabel = v === "/m/docs" ? "Documentos" : "Voltar ao atendimento";
 
   const slug = anamnesis.patient_name
     .normalize("NFD")
@@ -50,7 +52,7 @@ export default async function MobileAnamnesisDetail({
   return (
     <main className={s.page}>
       <a href={back ?? "/m/anamneses"} className={s.linkBtn} style={{ display: "inline-block", textDecoration: "none" }}>
-        ‹ {back ? "Voltar ao atendimento" : "Anamneses"}
+        ‹ {back ? backLabel : "Anamneses"}
       </a>
       <h1 className={s.pageTitle} style={{ marginBottom: 6 }}>
         Anamnese
