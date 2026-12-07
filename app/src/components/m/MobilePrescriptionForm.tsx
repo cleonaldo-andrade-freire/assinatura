@@ -5,9 +5,10 @@ import { PrescriptionItemsEditor } from "@/components/PrescriptionItemsEditor";
 import { ExamRequestsEditor } from "@/components/ExamRequestsEditor";
 import { hasPrescriptionContent } from "@/lib/prescriptionExams";
 import { formatTimestampBR } from "@/lib/date";
-import { describePrescriptionVias } from "@/lib/prescriptionControl";
+import { canSplitAntimicrobial, describePrescriptionVias } from "@/lib/prescriptionControl";
 import type { ExamRequest, Prescription, PrescriptionItem, PrescriptionTemplate } from "@/lib/database.types";
 import type { ChosenPatient } from "./EmitFlow";
+import type { IssuedDoc } from "./IssuedResult";
 import s from "./mobileApp.module.css";
 
 /**
@@ -24,7 +25,7 @@ export function MobilePrescriptionForm({
   clinicId: string;
   patient: ChosenPatient;
   templates: PrescriptionTemplate[];
-  onIssued: (id: string) => void;
+  onIssued: (docs: IssuedDoc[]) => void;
 }) {
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [exams, setExams] = useState<ExamRequest[]>([]);
@@ -33,6 +34,7 @@ export function MobilePrescriptionForm({
   const [showExtras, setShowExtras] = useState(false);
   const [last, setLast] = useState<Prescription | null>(null);
   const [sending, setSending] = useState(false);
+  const [splitAnti, setSplitAnti] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Último receituário do paciente (só pra paciente já cadastrado).
@@ -70,6 +72,9 @@ export function MobilePrescriptionForm({
   }
 
   const viaPreview = describePrescriptionVias(items);
+  const namedItems = items.filter((i) => i.drug_name.trim());
+  const canSplit = canSplitAntimicrobial(namedItems, exams.filter((e) => e.name.trim()).length);
+  const split = canSplit && splitAnti;
 
   async function submit() {
     setError(null);
@@ -97,6 +102,7 @@ export function MobilePrescriptionForm({
           exam_requests: cleanExams,
           notes: notes.trim() || undefined,
           unsigned: true,
+          split_antimicrobial: split || undefined,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -108,7 +114,18 @@ export function MobilePrescriptionForm({
         );
         return;
       }
-      onIssued(data.prescription.id);
+      const issued = (data.prescriptions ?? [data.prescription]) as Prescription[];
+      onIssued(
+        issued.map((p) => ({
+          id: p.id,
+          label:
+            issued.length < 2
+              ? null
+              : p.items.length > 0 && p.items.every((i) => i.control_type === "antimicrobiano_retencao")
+                ? "Antibiótico (1ª e 2ª via)"
+                : "Receita comum",
+        }))
+      );
     } catch {
       setError("Sem conexão. Tente de novo.");
     } finally {
@@ -195,10 +212,21 @@ export function MobilePrescriptionForm({
               </>
             )}
             <strong>Antimicrobiano (1ª e 2ª via):</strong> {viaPreview.antimicrobial.join(", ")}
+            {canSplit && (
+              <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, color: "var(--ink)", fontWeight: 600 }}>
+                <input type="checkbox" checked={splitAnti} onChange={(e) => setSplitAnti(e.target.checked)} style={{ width: 20, height: 20 }} />
+                Emitir antibiótico em documento separado
+              </label>
+            )}
+            {split && (
+              <span style={{ display: "block", marginTop: 4 }}>
+                Saem 2 receituários, cada um com a sua assinatura.
+              </span>
+            )}
           </div>
         )}
         <button type="button" className={s.primary} disabled={sending} onClick={submit}>
-          {sending ? "Emitindo…" : "Emitir receituário"}
+          {sending ? "Emitindo…" : split ? "Emitir 2 receituários" : "Emitir receituário"}
         </button>
       </div>
     </>

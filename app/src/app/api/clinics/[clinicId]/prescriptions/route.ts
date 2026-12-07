@@ -7,6 +7,7 @@ import { issuePrescription } from "@/lib/prescriptions";
 import { isValidCPF } from "@/lib/validation";
 import { upsertPatientFromContact } from "@/lib/patients";
 import { hasPrescriptionContent } from "@/lib/prescriptionExams";
+import { splitAntimicrobialPrescription } from "@/lib/prescriptionControl";
 
 const itemSchema = z.object({
   drug_name: z.string().min(1),
@@ -42,6 +43,9 @@ const bodySchema = z
     // Via não assinada digitalmente (shell mobile v2, prompt §8) — default
     // false preserva o fluxo de assinatura normal pra quem não manda esse campo.
     unsigned: z.boolean().default(false),
+    // Antibiótico em documento próprio (ver splitAntimicrobialPrescription):
+    // saem dois receituários, cada um com a sua assinatura.
+    split_antimicrobial: z.boolean().default(false),
   })
   .refine((body) => hasPrescriptionContent(body.items, body.exam_requests), {
     message: "Informe ao menos um medicamento ou um exame.",
@@ -115,28 +119,46 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
     patientId = await upsertPatientFromContact(supabase, clinic.id, input.patient_name, input.patient_phone, input.patient_cpf);
   }
 
-  const { data: prescription, error } = await supabase
-    .from("prescriptions")
-    .insert({
-      clinic_id: clinic.id,
-      patient_name: input.patient_name,
-      patient_cpf: finalCpf,
-      patient_phone: finalPhone,
-      patient_id: patientId ?? null,
-      dentist_name: clinic.dentist_name,
-      dentist_cro: clinic.dentist_cro,
-      dentist_cro_uf: clinic.dentist_cro_uf,
-      items: input.items,
-      exam_requests: input.exam_requests,
-      notes: input.notes ?? null,
-    })
-    .select("id")
-    .single();
+  const parts = input.split_antimicrobial
+    ? splitAntimicrobialPrescription({ items: input.items, exam_requests: input.exam_requests, notes: input.notes })
+    : [{ items: input.items, exam_requests: input.exam_requests, notes: input.notes }];
 
-  if (error || !prescription) {
+  const { data: inserted, error } = await supabase
+    .from("prescriptions")
+    .insert(
+      parts.map((part) => ({
+        clinic_id: clinic.id,
+        patient_name: input.patient_name,
+        patient_cpf: finalCpf,
+        patient_phone: finalPhone,
+        patient_id: patientId ?? null,
+        dentist_name: clinic.dentist_name,
+        dentist_cro: clinic.dentist_cro,
+        dentist_cro_uf: clinic.dentist_cro_uf,
+        items: part.items,
+        exam_requests: part.exam_requests,
+        notes: part.notes ?? null,
+      }))
+    )
+    .select("id, items");
+
+  if (error || !inserted || inserted.length !== parts.length) {
     return NextResponse.json({ error: "insert_failed", message: error?.message }, { status: 500 });
   }
+  // O insert em lote não garante a ordem do retorno: comum primeiro, antibiótico depois.
+  const ordered = [...inserted].sort(
+    (a, b) => Number(isOnlyAntimicrobial(a.items)) - Number(isOnlyAntimicrobial(b.items))
+  );
 
-  const issued = await issuePrescription(prescription.id, input.signerCertificatePem, input.unsigned);
-  return NextResponse.json({ prescription: issued }, { status: 201 });
+  const prescriptions = [];
+  for (const row of ordered) {
+    prescriptions.push(await issuePrescription(row.id, input.signerCertificatePem, input.unsigned));
+  }
+  // `prescription` (o primeiro) continua aí pra quem só conhece um documento.
+  return NextResponse.json({ prescription: prescriptions[0], prescriptions }, { status: 201 });
+}
+
+function isOnlyAntimicrobial(items: unknown): boolean {
+  const list = (items as { control_type?: string }[] | null) ?? [];
+  return list.length > 0 && list.every((i) => i.control_type === "antimicrobiano_retencao");
 }

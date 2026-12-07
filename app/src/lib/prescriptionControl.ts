@@ -27,3 +27,41 @@ export const PRESCRIPTION_CONTROL_OPTIONS: { value: PrescriptionControlType; lab
   { value: "antimicrobiano_retencao", label: PRESCRIPTION_CONTROL_LABEL.antimicrobiano_retencao },
   { value: "controlado_especial", label: PRESCRIPTION_CONTROL_LABEL.controlado_especial },
 ];
+
+/** Dá pra emitir o antibiótico em documento separado? Só quando há antimicrobiano
+ * E mais alguma coisa (remédio comum ou exame) pra ficar no outro documento. */
+export function canSplitAntimicrobial(
+  items: Pick<PrescriptionItem, "control_type">[],
+  examCount: number
+): boolean {
+  const anti = items.filter((i) => i.control_type === "antimicrobiano_retencao").length;
+  return anti > 0 && (anti < items.length || examCount > 0);
+}
+
+/**
+ * "Emitir antibiótico em documento separado": em vez de um PDF com a receita
+ * comum + as 2 vias do antimicrobiano, saem DOIS receituários — um com os
+ * remédios comuns e os exames, outro só com o antimicrobiano (1ª e 2ª via
+ * juntas, nunca separadas). Serve pro paciente que compra em farmácias
+ * diferentes ou não quer deixar retida a receita com os outros remédios.
+ * As orientações vão nos dois. Sem o que separar, devolve um documento só.
+ */
+export function splitAntimicrobialPrescription<I extends Pick<PrescriptionItem, "control_type">, E>(input: {
+  items: I[];
+  exam_requests: E[];
+  notes?: string;
+}): { items: I[]; exam_requests: E[]; notes?: string }[] {
+  if (!canSplitAntimicrobial(input.items, input.exam_requests.length)) return [input];
+  return [
+    {
+      items: input.items.filter((i) => i.control_type !== "antimicrobiano_retencao"),
+      exam_requests: input.exam_requests,
+      notes: input.notes,
+    },
+    {
+      items: input.items.filter((i) => i.control_type === "antimicrobiano_retencao"),
+      exam_requests: [],
+      notes: input.notes,
+    },
+  ];
+}

@@ -10,6 +10,7 @@ import { ExamRequestsEditor } from "@/components/ExamRequestsEditor";
 import { PatientSearchField, type PatientSuggestion } from "@/components/PatientSearchField";
 import { AgentCertificateSelector, useAgent, type AgentCertificate } from "@/components/AgentDetector";
 import { hasPrescriptionContent } from "@/lib/prescriptionExams";
+import { canSplitAntimicrobial } from "@/lib/prescriptionControl";
 import type { ExamRequest, Prescription, PrescriptionItem, PrescriptionTemplate } from "@/lib/database.types";
 import { useDraftAutosave } from "@/lib/useDraftAutosave";
 import { useMobileV2Active } from "@/lib/useMobileV2Active";
@@ -55,6 +56,12 @@ export function NewPrescriptionForm({
   const [templateId, setTemplateId] = useState("");
 
   const [sending, setSending] = useState(false);
+  const [splitAnti, setSplitAnti] = useState(false);
+  const canSplit = canSplitAntimicrobial(
+    items.filter((i) => i.drug_name.trim()),
+    examRequests.filter((e) => e.name.trim()).length
+  );
+  const split = canSplit && splitAnti;
   const [error, setError] = useState<string | null>(null);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [templateSaved, setTemplateSaved] = useState(false);
@@ -142,10 +149,14 @@ export function NewPrescriptionForm({
     }
   }
 
-  function goToCreated(prescription: Prescription) {
+  function goToCreated(prescription: Prescription, total = 1) {
     clearDraft();
     if (onSuccess) {
       onSuccess(prescription);
+      router.refresh();
+    } else if (total > 1) {
+      // Antibiótico em documento separado: os dois aparecem na lista.
+      router.push("/dashboard/prescricoes");
       router.refresh();
     } else {
       router.push(`/dashboard/prescricoes/${prescription.id}`);
@@ -207,6 +218,7 @@ export function NewPrescriptionForm({
             .map((e) => ({ name: e.name.trim(), notes: e.notes?.trim() || undefined })),
           notes: notes.trim() || undefined,
           unsigned: unsigned || undefined,
+          split_antimicrobial: split || undefined,
           signerCertificatePem: cert
             ? cert.certificateChainBase64.map((b64) => `-----BEGIN CERTIFICATE-----\n${b64.match(/.{1,64}/g)?.join("\n") || b64}\n-----END CERTIFICATE-----`).join("\n")
             : undefined,
@@ -218,28 +230,35 @@ export function NewPrescriptionForm({
         return;
       }
 
-      let finalPrescription = data.prescription;
-
-      // Se o backend retornou _externalSigning, finaliza a assinatura local
-      if (finalPrescription._externalSigning && cert) {
-        const sigBase64 = await signHash(cert.thumbprint, finalPrescription._externalSigning.hashToSignBase64);
-        const finishRes = await fetch(`/api/clinics/${clinicId}/prescriptions/${finalPrescription.id}/sign-local/finish`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            signatureSessionId: finalPrescription._externalSigning.signatureSessionId,
-            signatureBase64: sigBase64,
-          }),
-        });
-        const finishData = await finishRes.json();
-        if (!finishRes.ok) {
-          setError(finishData.message || finishData.error || "Falha ao finalizar assinatura.");
-          return;
+      // Com o antibiótico separado vêm dois receituários — cada um assinado à parte.
+      const created = (data.prescriptions ?? [data.prescription]) as (Prescription & {
+        _externalSigning?: { hashToSignBase64: string; signatureSessionId: string };
+      })[];
+      const finals: Prescription[] = [];
+      for (const created1 of created) {
+        let finalPrescription: Prescription = created1;
+        // Se o backend retornou _externalSigning, finaliza a assinatura local
+        if (created1._externalSigning && cert) {
+          const sigBase64 = await signHash(cert.thumbprint, created1._externalSigning.hashToSignBase64);
+          const finishRes = await fetch(`/api/clinics/${clinicId}/prescriptions/${created1.id}/sign-local/finish`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              signatureSessionId: created1._externalSigning.signatureSessionId,
+              signatureBase64: sigBase64,
+            }),
+          });
+          const finishData = await finishRes.json();
+          if (!finishRes.ok) {
+            setError(finishData.message || finishData.error || "Falha ao finalizar assinatura.");
+            return;
+          }
+          finalPrescription = finishData.prescription;
         }
-        finalPrescription = finishData.prescription;
+        finals.push(finalPrescription);
       }
 
-      goToCreated(finalPrescription as Prescription);
+      goToCreated(finals[0], finals.length);
     } finally {
       setSending(false);
       setShowAgentSelector(false);
@@ -255,13 +274,26 @@ export function NewPrescriptionForm({
 
   const submitButton = (
     <>
+      {canSplit && (
+        <label style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, fontSize: 13.5, cursor: "pointer" }}>
+          <input type="checkbox" checked={splitAnti} onChange={(e) => setSplitAnti(e.target.checked)} />
+          <span>
+            <strong>Emitir antibiótico em documento separado</strong>
+            <span style={{ display: "block", color: "var(--ink-soft)", fontSize: 12.5 }}>
+              {split
+                ? "Saem 2 receituários: um com os outros remédios/exames e outro só com o antibiótico (1ª e 2ª via)."
+                : "Desmarcado: sai um PDF só, com a receita comum e as 2 vias do antibiótico."}
+            </span>
+          </span>
+        </label>
+      )}
       <button
         className={`${styles.btn} ${styles.btnPrimary}`}
         type="submit"
         disabled={sending}
         title={mobileV2 ? "Gera o PDF sem assinatura ICP-Brasil, pra imprimir e assinar à mão. Pode ser assinado digitalmente depois, no computador." : undefined}
       >
-        {sending ? "Emitindo…" : mobileV2 ? "Emitir receituário (sem assinatura digital)" : "Emitir receituário"}
+        {sending ? "Emitindo…" : mobileV2 ? "Emitir receituário (sem assinatura digital)" : split ? "Emitir 2 receituários" : "Emitir receituário"}
       </button>
       {mobileV2 && (
         <p className={styles.hint} style={{ marginTop: 8 }}>

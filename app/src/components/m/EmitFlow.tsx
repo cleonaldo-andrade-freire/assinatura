@@ -8,7 +8,7 @@ import type { CertificateTemplate, PrescriptionTemplate, QuestionTemplate } from
 import { MobileCertificateForm } from "./MobileCertificateForm";
 import { MobilePrescriptionForm } from "./MobilePrescriptionForm";
 import { MobileAnamnesisForm } from "./MobileAnamnesisForm";
-import { IssuedResult } from "./IssuedResult";
+import { IssuedResult, type IssuedDoc } from "./IssuedResult";
 import { MobileAppointmentForm } from "./MobileAppointmentForm";
 import s from "./mobileApp.module.css";
 
@@ -38,7 +38,7 @@ type Stage =
   | { step: "kind" }
   | { step: "patient"; kind: DocKind }
   | { step: "form"; kind: DocKind; patient: ChosenPatient }
-  | { step: "issued"; kind: "atestado" | "receituario"; id: string; patientName: string }
+  | { step: "issued"; kind: "atestado" | "receituario"; docs: IssuedDoc[]; patientName: string }
   | { step: "sent"; patientName: string }
   | { step: "booked"; patientName: string; scheduledAt: string };
 
@@ -149,7 +149,7 @@ export function EmitFlow({
       <IssuedResult
         clinicId={clinicId}
         kind={stage.kind}
-        documentId={stage.id}
+        docs={stage.docs}
         patientName={stage.patientName}
         onNew={() => setStage({ step: "kind" })}
       />
@@ -214,7 +214,7 @@ export function EmitFlow({
           clinicId={clinicId}
           patient={patient}
           templates={certificateTemplates}
-          onIssued={(id) => setStage({ step: "issued", kind: "atestado", id, patientName: patient.name })}
+          onIssued={(id) => setStage({ step: "issued", kind: "atestado", docs: [{ id, label: null }], patientName: patient.name })}
         />
       )}
       {kind === "receituario" && (
@@ -222,7 +222,7 @@ export function EmitFlow({
           clinicId={clinicId}
           patient={patient}
           templates={prescriptionTemplates}
-          onIssued={(id) => setStage({ step: "issued", kind: "receituario", id, patientName: patient.name })}
+          onIssued={(docs) => setStage({ step: "issued", kind: "receituario", docs, patientName: patient.name })}
         />
       )}
       {kind === "anamnese" && (
