@@ -40,7 +40,7 @@ type Stage =
   | { step: "form"; kind: DocKind; patient: ChosenPatient }
   | { step: "issued"; kind: "atestado" | "receituario"; docs: IssuedDoc[]; patientName: string }
   | { step: "sent"; patientName: string }
-  | { step: "booked"; patientName: string; scheduledAt: string };
+  | { step: "booked"; patientName: string; scheduledAt: string; backdated: boolean };
 
 /**
  * Emissão no celular em poucos toques: o QUE emitir → PRA QUEM (atendidos
@@ -94,11 +94,15 @@ export function EmitFlow({
       <main className={s.page}>
         <div className={s.successHero}>
           <div className={s.successIcon}>✓</div>
-          <strong style={{ fontSize: 18 }}>Consulta agendada</strong>
+          <strong style={{ fontSize: 18 }}>{stage.backdated ? "Atendimento registrado" : "Consulta agendada"}</strong>
           <p>
             {stage.patientName} — {when}
           </p>
-          <p>O paciente recebe a confirmação pelo WhatsApp, como no computador.</p>
+          <p>
+            {stage.backdated
+              ? "Entrou na agenda como Atendido. Nada foi enviado ao paciente."
+              : "O paciente recebe a confirmação pelo WhatsApp, como no computador."}
+          </p>
         </div>
         <a href={`/m/agenda?dia=${day}`} className={s.primary} style={{ display: "grid", placeItems: "center", textDecoration: "none" }}>
           Ver a agenda do dia
@@ -206,7 +210,9 @@ export function EmitFlow({
           professionalName={professionalName}
           today={today}
           initialWhen={initialWhen}
-          onBooked={(scheduledAt) => setStage({ step: "booked", patientName: patient.name, scheduledAt })}
+          onBooked={(scheduledAt, backdated) =>
+            setStage({ step: "booked", patientName: patient.name, scheduledAt, backdated })
+          }
         />
       )}
       {kind === "atestado" && (
