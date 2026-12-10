@@ -37,8 +37,8 @@ export function MobileAppointmentForm({
   const [backdated, setBackdated] = useState(false);
   const [pastDate, setPastDate] = useState(today);
   const [pastTime, setPastTime] = useState("");
-  // Só horários que já passaram: é registro de algo que aconteceu.
-  const pastSlots = buildDaySlotTimes(pastDate, 0, 24).filter((iso) => new Date(iso).getTime() <= Date.now());
+  // Dia inteiro, igual ao computador (urgência noturna fica fora do expediente).
+  const pastSlots = buildDaySlotTimes(pastDate, 0, 24);
   const effectiveWhen = backdated ? (pastSlots.includes(pastTime) ? pastTime : null) : when;
   const [phone, setPhone] = useState(patient.phone ? formatBRPhoneLocal(patient.phone) : "");
   const [notes, setNotes] = useState("");
@@ -154,18 +154,14 @@ export function MobileAppointmentForm({
           </div>
           <div className={s.section}>
             <p className={s.sectionLabel}>Horário</p>
-            {pastSlots.length === 0 ? (
-              <p className={s.cardHint}>Nenhum horário desse dia já passou. Escolha outro dia.</p>
-            ) : (
-              <select className={s.field} value={effectiveWhen ?? ""} onChange={(e) => setPastTime(e.target.value)}>
-                <option value="">Selecione…</option>
-                {pastSlots.map((iso) => (
-                  <option key={iso} value={iso}>
-                    {brTime(iso)}
-                  </option>
-                ))}
-              </select>
-            )}
+            <select className={s.field} value={effectiveWhen ?? ""} onChange={(e) => setPastTime(e.target.value)}>
+              <option value="">Selecione…</option>
+              {pastSlots.map((iso) => (
+                <option key={iso} value={iso}>
+                  {brTime(iso)}
+                </option>
+              ))}
+            </select>
           </div>
         </>
       ) : (
