@@ -41,14 +41,24 @@ export function firstName(fullName: string): string {
   return fullName.trim().split(/\s+/)[0] ?? "";
 }
 
-/** Texto sugerido — a recepção pode editar antes de enviar. */
-export function defaultReviewMessage(patientName: string, clinicName: string): string {
-  const name = firstName(patientName);
+/** Marcador do primeiro nome do paciente no texto padrão da clínica. */
+export const REVIEW_NAME_PLACEHOLDER = "{nome}";
+
+/** Texto do sistema, quando a clínica não definiu o seu. */
+export function systemReviewTemplate(clinicName: string): string {
   return (
-    `Olá${name ? `, ${name}` : ""}! Obrigado(a) pela confiança no atendimento da ${clinicName}. 😊\n\n` +
+    `Olá, ${REVIEW_NAME_PLACEHOLDER}! Obrigado(a) pela confiança no atendimento da ${clinicName}. 😊\n\n` +
     `Se puder, deixe sua avaliação no Google — leva menos de um minuto e ajuda muito outras pessoas a nos conhecerem:\n` +
     `${REVIEW_LINK_PLACEHOLDER}`
   );
+}
+
+/** Texto sugerido para um paciente (o da clínica ou o do sistema) — a recepção pode editar antes de enviar. */
+export function defaultReviewMessage(patientName: string, clinicName: string, clinicTemplate?: string | null): string {
+  const template = clinicTemplate?.trim() || systemReviewTemplate(clinicName);
+  const name = firstName(patientName);
+  // Sem nome, "Olá, {nome}!" vira "Olá!" em vez de "Olá, !".
+  return template.replace(/,\s*\{nome\}/g, name ? `, ${name}` : "").split(REVIEW_NAME_PLACEHOLDER).join(name);
 }
 
 /** Coloca o link no lugar do marcador; sem marcador, o link vai no final. */

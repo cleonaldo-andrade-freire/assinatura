@@ -63,3 +63,18 @@ describe("googleBusiness", () => {
     expect(reviewBelongsTo("accounts/1/locations/2/reviews/abc/../x", "accounts/1", "locations/2")).toBe(false);
   });
 });
+
+describe("texto padrão da clínica", () => {
+  const tpl = "Olá, {nome}! Obrigado(a) pela confiança no atendimento da Dra. Ewerjane Ribeiro, da ER Odontologia.\n{link}";
+  it("usa o texto da clínica com o primeiro nome", () => {
+    expect(defaultReviewMessage("João Pedro", "ER Odontologia", tpl)).toBe(
+      "Olá, João! Obrigado(a) pela confiança no atendimento da Dra. Ewerjane Ribeiro, da ER Odontologia.\n{link}"
+    );
+  });
+  it("sem nome, não deixa vírgula sobrando", () => {
+    expect(defaultReviewMessage("  ", "X", tpl).startsWith("Olá! Obrigado")).toBe(true);
+  });
+  it("texto vazio cai no do sistema", () => {
+    expect(defaultReviewMessage("Ana", "Clínica X", "  ")).toContain("atendimento da Clínica X");
+  });
+});

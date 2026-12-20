@@ -56,6 +56,8 @@ export interface Clinic {
   campaign_next_send_at?: string | null;
   /** Link "escrever avaliação" do Perfil da Empresa no Google (migration 082). */
   google_review_url?: string | null;
+  /** Texto padrão do pedido de avaliação ({nome}, {link}) — migration 083. Nulo = texto do sistema. */
+  google_review_message?: string | null;
   lead_bot_trigger_phrase: string | null;
   /** Resposta automática enviada uma única vez quando um lead NOVO abre pelo
    * WhatsApp (texto pré-preenchido do anúncio). Null/vazio = não responde,

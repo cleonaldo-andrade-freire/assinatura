@@ -37,7 +37,7 @@ export async function GET(_req: NextRequest, { params }: { params: { clinicId: s
 
   return NextResponse.json({
     configured: !!clinic.google_review_url,
-    defaultMessage: defaultReviewMessage(a.patient_name, clinic.name),
+    defaultMessage: defaultReviewMessage(a.patient_name, clinic.name, clinic.google_review_message),
     lastRequestedAt: await lastRequestAt(clinic.id, a),
   });
 }

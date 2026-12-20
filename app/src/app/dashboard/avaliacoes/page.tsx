@@ -6,6 +6,7 @@ import { GoogleConnectionPanel } from "@/components/reviews/GoogleConnectionPane
 import { GoogleReviewsList } from "@/components/reviews/GoogleReviewsList";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { googleBusinessConfigured } from "@/lib/googleBusiness";
+import { systemReviewTemplate } from "@/lib/googleReviews";
 import { formatTimestampBR } from "@/lib/date";
 import { formatBRPhoneLocal } from "@/lib/validation";
 import type { ClinicGoogleBusiness, ReviewRequest } from "@/lib/database.types";
@@ -83,10 +84,15 @@ export default async function AvaliacoesPage({ searchParams }: { searchParams: {
 
       <div className={styles.panel}>
         <div className={styles.panelHeader}>
-          <p className={styles.panelHeaderTitle}>Link de avaliação</p>
+          <p className={styles.panelHeaderTitle}>Link e texto do pedido</p>
         </div>
         <div className={styles.panelBody}>
-          <ReviewLinkForm clinicId={clinic.id} currentUrl={clinic.google_review_url ?? null} />
+          <ReviewLinkForm
+            clinicId={clinic.id}
+            currentUrl={clinic.google_review_url ?? null}
+            currentMessage={clinic.google_review_message ?? null}
+            systemMessage={systemReviewTemplate(clinic.name)}
+          />
           <p style={{ fontSize: 13, color: "var(--ink-soft)", margin: "14px 0 0" }}>
             Para pedir: abra um agendamento <strong>atendido</strong> (na agenda do computador ou no app do celular) e toque em{" "}
             <strong>Pedir avaliação no Google</strong>. A mensagem sai pelo WhatsApp da clínica, só para aquele paciente. Pelas regras do

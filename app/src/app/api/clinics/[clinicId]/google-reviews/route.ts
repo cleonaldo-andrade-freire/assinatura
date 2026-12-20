@@ -6,9 +6,10 @@ import { isValidGoogleReviewUrl } from "@/lib/googleReviews";
 
 const bodySchema = z.object({
   google_review_url: z.string().trim().max(500).nullable(),
+  google_review_message: z.string().trim().max(1000).nullable().optional(),
 });
 
-/** Salva o link "escrever avaliação" do Perfil da Empresa (só owner). */
+/** Salva o link "escrever avaliação" do Perfil da Empresa e o texto padrão do pedido (só owner). */
 export async function PATCH(req: NextRequest, { params }: { params: { clinicId: string } }) {
   const auth = await getClinicAndRole();
   if (!auth || auth.clinic.id !== params.clinicId || auth.role !== "owner") {
@@ -23,7 +24,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { clinicId: 
   }
 
   const supabase = createSupabaseAdminClient();
-  const { error } = await supabase.from("clinics").update({ google_review_url: url }).eq("id", params.clinicId);
+  const { error } = await supabase.from("clinics").update({
+    google_review_url: url,
+    ...(parsed.data.google_review_message !== undefined ? { google_review_message: parsed.data.google_review_message || null } : {}),
+  }).eq("id", params.clinicId);
   if (error) return NextResponse.json({ error: "db_error" }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
