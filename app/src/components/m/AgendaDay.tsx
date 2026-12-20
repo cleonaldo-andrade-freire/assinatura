@@ -9,6 +9,7 @@ import { formatBRPhoneLocal } from "@/lib/validation";
 import type { Appointment, AppointmentStatus } from "@/lib/database.types";
 import { BottomSheet } from "./BottomSheet";
 import { SlotPicker } from "./SlotPicker";
+import { ReviewRequestForm } from "@/components/reviews/ReviewRequestForm";
 import s from "./mobileApp.module.css";
 
 const STATUS_BADGE: Record<AppointmentStatus, string> = {
@@ -140,12 +141,13 @@ function AppointmentActions({
   appointment: Appointment;
   onDone: () => void;
 }) {
-  const [view, setView] = useState<"main" | "cancel" | "reschedule">("main");
+  const [view, setView] = useState<"main" | "cancel" | "reschedule" | "review">("main");
   const [newTime, setNewTime] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sendingConfirmation, setSendingConfirmation] = useState(false);
   const [confirmationSent, setConfirmationSent] = useState(false);
+  const [reviewSent, setReviewSent] = useState(false);
   const cancelled = isCancelled(a.status);
 
   /** Mesma mensagem (com o link de confirmar/cancelar) do botão do computador.
@@ -240,6 +242,7 @@ function AppointmentActions({
 
       {error && <div className={s.error}>{error}</div>}
       {confirmationSent && <div className={s.success}>✓ Confirmação enviada pelo WhatsApp.</div>}
+      {reviewSent && <div className={s.success}>✓ Pedido de avaliação enviado pelo WhatsApp.</div>}
 
       {view === "main" && (
         <>
@@ -277,6 +280,11 @@ function AppointmentActions({
                     ✓ Atendido (sem registrar)
                   </button>
                 </>
+              )}
+              {a.status === "atendido" && phoneDigits && (
+                <button type="button" className={s.actionBtn} disabled={busy || reviewSent} onClick={() => setView("review")}>
+                  {reviewSent ? "✓ Avaliação pedida" : "⭐ Pedir avaliação no Google"}
+                </button>
               )}
               {(a.status === "atendido" || a.status === "faltou") && (
                 <button type="button" className={s.actionBtn} disabled={busy} onClick={() => patch({ status: "agendado" })}>
@@ -320,6 +328,22 @@ function AppointmentActions({
               </button>
             )}
           </div>
+        </>
+      )}
+
+      {view === "review" && (
+        <>
+          <p style={{ fontWeight: 700, margin: "0 0 10px" }}>Pedir avaliação no Google</p>
+          <ReviewRequestForm
+            clinicId={clinicId}
+            appointmentId={a.id}
+            classes={{ input: s.field, hint: s.cardHint, primary: s.primary, ghost: s.linkBtn, error: s.error, actions: s.reviewActions }}
+            onSent={() => {
+              setReviewSent(true);
+              setView("main");
+            }}
+            onCancel={() => setView("main")}
+          />
         </>
       )}
 

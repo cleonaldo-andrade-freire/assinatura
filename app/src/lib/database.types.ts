@@ -54,6 +54,8 @@ export interface Clinic {
   campaigns_enabled?: boolean;
   /** Portão do ritmo das campanhas: nenhuma mensagem de campanha sai antes disso. */
   campaign_next_send_at?: string | null;
+  /** Link "escrever avaliação" do Perfil da Empresa no Google (migration 082). */
+  google_review_url?: string | null;
   lead_bot_trigger_phrase: string | null;
   /** Resposta automática enviada uma única vez quando um lead NOVO abre pelo
    * WhatsApp (texto pré-preenchido do anúncio). Null/vazio = não responde,
@@ -942,4 +944,29 @@ export interface MarketingCampaignRecipient {
   /** A clínica já tratou este contato (migration 077). */
   handled_at: string | null;
   created_at: string;
+}
+
+/** Pedido de avaliação no Google enviado ao paciente (migration 082). */
+export interface ReviewRequest {
+  id: string;
+  clinic_id: string;
+  appointment_id: string | null;
+  patient_id: string | null;
+  patient_name: string;
+  patient_phone: string;
+  token: string;
+  sent_by: string | null;
+  sent_at: string;
+  clicked_at: string | null;
+}
+
+/** Conexão com o Google Perfil da Empresa (migration 082) — só o servidor lê. */
+export interface ClinicGoogleBusiness {
+  clinic_id: string;
+  refresh_token: string;
+  google_email: string | null;
+  account_name: string | null;
+  location_name: string | null;
+  location_title: string | null;
+  connected_at: string;
 }

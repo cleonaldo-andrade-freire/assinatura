@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { RescheduleAppointmentModal } from "@/components/RescheduleAppointmentModal";
 import { SendAppointmentMessageModal } from "@/components/SendAppointmentMessageModal";
+import { ReviewRequestModal } from "@/components/reviews/ReviewRequestModal";
 import { ToastStack, useToasts } from "@/components/ui/Toast";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { AppointmentStatus } from "@/lib/database.types";
@@ -44,6 +45,7 @@ export function AppointmentActions({
   const [resending, setResending] = useState(false);
   const [sendingMessage, setSendingMessage] = useState(false);
   const [showMessageModal, setShowMessageModal] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
   const { toasts, push, dismiss } = useToasts();
 
   async function handleResend() {
@@ -289,6 +291,25 @@ export function AppointmentActions({
           </button>
         )}
 
+        {hasPhone && status === "atendido" && (
+          <button
+            type="button"
+            onClick={() => setShowReviewModal(true)}
+            className={styles.iconActionBtn}
+            title="Pedir avaliação no Google"
+            aria-label="Pedir avaliação no Google"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9L12 3.5z"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        )}
+
         {/* Exclusão definitiva (hard delete) — temporário, só pra facilitar
            limpeza de agendamentos de teste; diferente de "Cancelar", que só
            muda o status. Fica na mesma linha dos outros ícones, sempre
@@ -328,6 +349,17 @@ export function AppointmentActions({
         onClose={() => setShowMessageModal(false)}
         sending={sendingMessage}
         onConfirm={handleSendMessage}
+      />
+
+      <ReviewRequestModal
+        open={showReviewModal}
+        clinicId={clinicId}
+        appointmentId={appointmentId}
+        onClose={() => setShowReviewModal(false)}
+        onSent={() => {
+          setShowReviewModal(false);
+          push("Pedido de avaliação enviado por WhatsApp.", "success");
+        }}
       />
 
       <ConfirmDialog

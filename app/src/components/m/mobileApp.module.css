@@ -944,3 +944,11 @@ textarea.field {
   border-color: var(--danger-tint);
   background: var(--danger-tint);
 }
+
+/* Pedido de avaliação no Google: botão de enviar em cima, "Cancelar" embaixo. */
+.reviewActions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  margin-top: 12px;
+}

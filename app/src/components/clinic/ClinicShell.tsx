@@ -172,6 +172,19 @@ function CampaignsIcon() {
   );
 }
 
+function ReviewsIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9L12 3.5z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function SettingsIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -233,6 +246,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/proteses", label: "Próteses", icon: ProsthesisIcon },
   { href: "/dashboard/leads", label: "Leads", icon: LeadsIcon },
   { href: CAMPAIGNS_HREF, label: "Campanhas", icon: CampaignsIcon },
+  { href: "/dashboard/avaliacoes", label: "Avaliações", icon: ReviewsIcon },
   { href: "/dashboard/financeiro", label: "Financeiro", icon: ExpensesIcon },
   { href: "/dashboard/configuracoes", label: "Configurações", icon: SettingsIcon },
 ];

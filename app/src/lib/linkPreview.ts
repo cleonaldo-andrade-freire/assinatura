@@ -14,6 +14,7 @@ const TOKEN_SOURCES = {
   recibo: ["receipts", "token"],
   confirmacao: ["appointments", "confirm_token"],
   contrato: ["room_rentals", "contract_token"],
+  avaliar: ["review_requests", "token"],
 } as const;
 
 /**
