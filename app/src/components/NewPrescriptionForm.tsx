@@ -15,6 +15,7 @@ import type { ExamRequest, Prescription, PrescriptionItem, PrescriptionTemplate 
 import { useDraftAutosave } from "@/lib/useDraftAutosave";
 import { useMobileV2Active } from "@/lib/useMobileV2Active";
 import { DraftBanner } from "@/components/mobile/DraftBanner";
+import { PrescriptionAiHint } from "@/components/PrescriptionAiHint";
 import styles from "@/styles/shell.module.css";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -346,6 +347,8 @@ export function NewPrescriptionForm({
         onSelect={pickPatientSuggestion}
         hint={bare ? undefined : "Busca no cadastro de pacientes da clínica — se não encontrar, um cadastro novo é criado automaticamente ao emitir o receituário."}
       />
+
+      <PrescriptionAiHint clinicId={clinicId} patientId={patientId} anamnesisHref={(id) => `/dashboard/anamneses/${id}`} />
 
       <div className={styles.field}>
         <label className={styles.label}>Medicamentos</label>

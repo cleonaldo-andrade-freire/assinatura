@@ -9,6 +9,7 @@ import { canSplitAntimicrobial, describePrescriptionVias } from "@/lib/prescript
 import type { ExamRequest, Prescription, PrescriptionItem, PrescriptionTemplate } from "@/lib/database.types";
 import type { ChosenPatient } from "./EmitFlow";
 import type { IssuedDoc } from "./IssuedResult";
+import { PrescriptionAiHint } from "@/components/PrescriptionAiHint";
 import s from "./mobileApp.module.css";
 
 /**
@@ -136,6 +137,10 @@ export function MobilePrescriptionForm({
   return (
     <>
       {error && <div className={s.error}>{error}</div>}
+
+      <div className={s.section}>
+        <PrescriptionAiHint clinicId={clinicId} patientId={patient.id} anamnesisHref={(id) => `/m/anamneses/${id}`} />
+      </div>
 
       {templates.length > 0 && (
         <div className={s.section}>
