@@ -13,6 +13,7 @@ const bodySchema = z.object({
   // Conversa que já aconteceu no WhatsApp, colada pela equipe — vira a
   // primeira mensagem do lead, marcada como reconstituída.
   conversation: z.string().trim().max(20_000).optional(),
+  source: z.enum(["trafego_pago", "indicacao"]).optional(),
 });
 
 /**
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
       patient_name: name,
       status: "waiting_reply",
       clinical_summary: input.clinical_summary || null,
+      source: input.source ?? "trafego_pago",
       last_message_at: now,
     })
     .select("*")

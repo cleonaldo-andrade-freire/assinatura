@@ -17,6 +17,7 @@ export function NewLeadButton({ clinicId }: { clinicId: string }) {
   const [name, setName] = useState("");
   const [summary, setSummary] = useState("");
   const [conversation, setConversation] = useState("");
+  const [referral, setReferral] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,6 +26,7 @@ export function NewLeadButton({ clinicId }: { clinicId: string }) {
     setName("");
     setSummary("");
     setConversation("");
+    setReferral(false);
     setError(null);
   }
 
@@ -45,6 +47,7 @@ export function NewLeadButton({ clinicId }: { clinicId: string }) {
           patient_name: name.trim() || undefined,
           clinical_summary: summary.trim() || undefined,
           conversation: conversation.trim() || undefined,
+          source: referral ? "indicacao" : "trafego_pago",
         }),
       });
       const data = await res.json().catch(() => null);
@@ -139,6 +142,11 @@ export function NewLeadButton({ clinicId }: { clinicId: string }) {
                   maxLength={500}
                 />
               </div>
+
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, cursor: "pointer" }}>
+                <input type="checkbox" checked={referral} onChange={(e) => setReferral(e.target.checked)} />
+                Veio por indicação (não pelo tráfego pago)
+              </label>
 
               <div className={styles.field}>
                 <label htmlFor="lead-conversation" className={styles.label}>

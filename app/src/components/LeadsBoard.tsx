@@ -15,7 +15,7 @@ import {
   isStaleWaiting,
 } from "@/lib/leads";
 import { formatBRTime, formatBRWeekday, formatTimestampBR } from "@/lib/date";
-import type { Lead, LeadMessage, LeadStatus } from "@/lib/database.types";
+import type { Lead, LeadMessage, LeadSource, LeadStatus } from "@/lib/database.types";
 import { LEAD_CONVERSION_LABEL, conversionMonthLabel, type LeadConversion } from "@/lib/leadConversion";
 import styles from "@/styles/shell.module.css";
 import chat from "@/components/leads.module.css";
@@ -682,6 +682,7 @@ function LeadRow({
           >
             {lead.patient_name || "Sem nome ainda"}
           </div>
+          {lead.source === "indicacao" && <ReferralBadge />}
           {conversion && <ConversionBadge conversion={conversion} />}
           <div
             className={styles.kanbanCardTitle}
@@ -761,9 +762,31 @@ function MiniLeadRow({
         </span>
         <span style={{ display: "block", fontSize: 12, color: "var(--ink-soft)" }}>{lead.patient_phone}</span>
       </span>
+      {lead.source === "indicacao" && <ReferralBadge />}
       {conversion && <ConversionBadge conversion={conversion} />}
       {trailing}
     </div>
+  );
+}
+
+/** Selo dos leads que vieram por indicação (o padrão, sem selo, é tráfego pago). */
+function ReferralBadge() {
+  return (
+    <span
+      title="Veio por indicação, não pelo tráfego pago"
+      style={{
+        flex: "none",
+        fontSize: 11,
+        fontWeight: 700,
+        padding: "2px 8px",
+        borderRadius: 999,
+        color: "var(--urgent)",
+        background: "var(--urgent-tint)",
+        whiteSpace: "nowrap",
+      }}
+    >
+      Indicação
+    </span>
   );
 }
 
@@ -903,6 +926,29 @@ function LeadDetailModal({
       setEditingName(false);
     } finally {
       setSavingName(false);
+    }
+  }
+
+  const [savingSource, setSavingSource] = useState(false);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+
+  async function saveSource(next: LeadSource) {
+    if (next === lead.source) return;
+    setSavingSource(true);
+    setSourceError(null);
+    try {
+      const res = await fetch(`/api/clinics/${clinicId}/leads/${lead.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source: next }),
+      });
+      if (!res.ok) {
+        setSourceError("Não deu pra salvar. Tenta de novo.");
+        return;
+      }
+      onLeadPatched({ source: next });
+    } finally {
+      setSavingSource(false);
     }
   }
 
@@ -1072,6 +1118,34 @@ function LeadDetailModal({
             fontSize: 13,
           }}
         >
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+            <strong style={{ color: "var(--ink-soft)", fontWeight: 600 }}>Origem:</strong>
+            {(["trafego_pago", "indicacao"] as const).map((src) => {
+              const active = lead.source === src;
+              return (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => saveSource(src)}
+                  disabled={savingSource}
+                  aria-pressed={active}
+                  style={{
+                    padding: "3px 10px",
+                    borderRadius: 999,
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    cursor: savingSource ? "wait" : "pointer",
+                    border: `1.5px solid ${active ? "var(--brand)" : "var(--line)"}`,
+                    background: active ? "var(--brand)" : "var(--surface)",
+                    color: active ? "#fff" : "var(--ink-soft)",
+                  }}
+                >
+                  {src === "indicacao" ? "Indicação" : "Tráfego pago"}
+                </button>
+              );
+            })}
+            {sourceError && <span style={{ fontSize: 12, color: "var(--danger)" }}>{sourceError}</span>}
+          </div>
           {editingSummary ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <textarea

@@ -15,6 +15,7 @@ function fakeLead(overrides: Partial<Lead>): Lead {
     last_alert_at: null,
     last_message_at: "2026-09-01T12:00:00+00:00",
     archived_at: null,
+    source: "trafego_pago",
     ...overrides,
   };
 }
