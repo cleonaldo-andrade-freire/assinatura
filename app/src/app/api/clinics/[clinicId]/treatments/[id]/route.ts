@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentClinic } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { deleteOpenDebitsForTreatment, syncDebitAfterPriceChange } from "@/lib/treatmentDebits";
+import { deleteOpenDebitsForTreatment, syncDebitAfterPriceChange, syncDebitsPartnerShare } from "@/lib/treatmentDebits";
 import type { Treatment } from "@/lib/database.types";
 
 const bodySchema = z.object({
@@ -10,6 +10,9 @@ const bodySchema = z.object({
   tooth_region: z.string().trim().nullable().optional(),
   price: z.number().nonnegative().optional(),
   price_table_name: z.string().trim().nullable().optional(),
+  /** Parceria — null tira o parceiro (volta a 100% da clínica). */
+  partner_id: z.string().uuid().nullable().optional(),
+  clinic_amount: z.number().nonnegative().nullable().optional(),
 });
 
 export async function PATCH(req: NextRequest, { params }: { params: { clinicId: string; id: string } }) {
@@ -24,9 +27,15 @@ export async function PATCH(req: NextRequest, { params }: { params: { clinicId: 
   }
 
   const supabase = await createSupabaseServerClient();
+  const patch: Record<string, unknown> = { ...parsed.data, updated_at: new Date().toISOString() };
+  if (parsed.data.partner_id === null) patch.clinic_amount = null;
+  if (parsed.data.partner_id) {
+    const { data: partner } = await supabase.from("partners").select("id").eq("id", parsed.data.partner_id).eq("clinic_id", clinic.id).maybeSingle();
+    if (!partner) return NextResponse.json({ error: "partner_not_found" }, { status: 404 });
+  }
   const { data, error } = await supabase
     .from("treatments")
-    .update({ ...parsed.data, updated_at: new Date().toISOString() })
+    .update(patch)
     .eq("id", params.id)
     .eq("clinic_id", clinic.id)
     .select("*")
@@ -39,6 +48,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { clinicId: 
       await syncDebitAfterPriceChange(supabase, data as Treatment);
     } catch (err) {
       console.error("Falha ao sincronizar débito após editar o valor do tratamento:", err);
+    }
+  }
+  if (parsed.data.partner_id !== undefined || parsed.data.clinic_amount !== undefined || parsed.data.price !== undefined) {
+    try {
+      await syncDebitsPartnerShare(supabase, data as Treatment);
+    } catch (err) {
+      console.error("Falha ao atualizar a parte da clínica nos débitos:", err);
     }
   }
 

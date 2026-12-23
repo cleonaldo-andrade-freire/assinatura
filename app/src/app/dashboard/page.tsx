@@ -14,6 +14,7 @@ import type { FinancialEntry } from "@/components/dashboard/FinancialEntriesModa
 import { OpenRentalsPanel } from "@/components/dashboard/OpenRentalsPanel";
 import { groupReceivables, type TenantReceivable } from "@/lib/roomRental";
 import type { Appointment, RoomRental } from "@/lib/database.types";
+import { clinicShare } from "@/lib/partnerShare";
 import styles from "@/styles/shell.module.css";
 
 const PAGE_SIZE = 10;
@@ -98,7 +99,7 @@ export default async function DashboardPage({
   // ao clicar nos cards de receitas/despesas do mês.
   const { data: revenueData } = await supabase
     .from("treatment_debits")
-    .select("id, amount, paid_at, description, payment_method, patients(name)")
+    .select("id, amount, clinic_amount, paid_at, description, payment_method, patients(name)")
     .eq("clinic_id", clinic.id)
     .eq("status", "pago")
     .gte("paid_at", monthStart)
@@ -106,10 +107,11 @@ export default async function DashboardPage({
   const monthlyRevenueEntries: FinancialEntry[] = (revenueData ?? []).map((d) => ({
     id: d.id,
     date: d.paid_at as string,
-    description: d.description,
+    // Parceria: entra só a parte da clínica (o paciente pagou o integral).
+    description: d.clinic_amount == null ? d.description : `${d.description} (parte da clínica)`,
     detail: embeddedName(d.patients),
     paymentMethod: d.payment_method,
-    amount: Number(d.amount),
+    amount: clinicShare(d),
   }));
   // Aluguel da sala (migration 073) entra no caixa pela data da baixa —
   // mesma régua de "pago" dos débitos. paid_at é gravado ao meio-dia de
@@ -138,7 +140,7 @@ export default async function DashboardPage({
     }
   }
 
-  const monthlyRevenue = (revenueData ?? []).reduce((sum, d) => sum + Number(d.amount), 0) + monthlyRental;
+  const monthlyRevenue = (revenueData ?? []).reduce((sum, d) => sum + clinicShare(d), 0) + monthlyRental;
 
   const { data: expenseData } = await supabase
     .from("expenses")
@@ -164,12 +166,12 @@ export default async function DashboardPage({
 
   const { data: dailyRevenueData } = await supabase
     .from("treatment_debits")
-    .select("amount")
+    .select("amount, clinic_amount")
     .eq("clinic_id", clinic.id)
     .eq("status", "pago")
     .gte("paid_at", dayStart)
     .lte("paid_at", dayEnd);
-  const dailyRevenue = (dailyRevenueData ?? []).reduce((sum, d) => sum + Number(d.amount), 0) + dailyRental;
+  const dailyRevenue = (dailyRevenueData ?? []).reduce((sum, d) => sum + clinicShare(d), 0) + dailyRental;
 
   const { data: dailyExpenseData } = await supabase
     .from("expenses")

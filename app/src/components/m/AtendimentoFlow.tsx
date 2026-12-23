@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PixCharge } from "@/components/PixCharge";
 import { PatientAvatar } from "@/components/PatientAvatar";
 import { appendDictated, useDictation } from "@/lib/useDictation";
 import { compressImage } from "@/lib/imageCompress";
@@ -78,6 +79,8 @@ export function AtendimentoFlow({
   const [organizing, setOrganizing] = useState(false);
   const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
   const [payment, setPayment] = useState<string | null>(null);
+  // Parceria: repasse acontece logo após o procedimento — vem marcado.
+  const [partnerTransferDone, setPartnerTransferDone] = useState(true);
   const [adding, setAdding] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,6 +190,7 @@ export function AtendimentoFlow({
           finalize,
           notify_patient: false,
           payment_method: openAmount > 0 ? payment : null,
+          partner_transfer_done: selectedTreatments.some((t) => t.partner_id) ? partnerTransferDone : false,
           appointment_id: appointmentId,
         })
       );
@@ -401,7 +405,26 @@ export function AtendimentoFlow({
               Fica em aberto
             </button>
           </div>
+          {payment === "Pix" && (
+            <div style={{ marginTop: 10 }}>
+              <PixCharge clinicId={clinicId} amount={openAmount} patientId={patient.id} compact />
+            </div>
+          )}
           <p className={s.cardHint}>Recebe o valor integral. Pagamento parcial: pelo computador.</p>
+        </div>
+      )}
+
+      {selectedTreatments.some((t) => t.partner_id) && (
+        <div className={s.section}>
+          <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={partnerTransferDone}
+              onChange={(e) => setPartnerTransferDone(e.target.checked)}
+              style={{ width: 20, height: 20, accentColor: "var(--brand)" }}
+            />
+            Repasse ao parceiro feito
+          </label>
         </div>
       )}
 

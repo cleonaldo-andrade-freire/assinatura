@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Treatment } from "@/lib/database.types";
+import { debitClinicAmount } from "@/lib/partnerShare";
 
 /** Um tratamento sem valor (ex.: retorno de cortesia) não gera conta a receber. */
 function isBillable(treatment: Pick<Treatment, "price">): boolean {
@@ -15,6 +16,8 @@ export async function createDebitForTreatment(supabase: SupabaseClient, treatmen
     treatment_id: treatment.id,
     description: treatment.treatment_name,
     amount: treatment.price,
+    clinic_amount: debitClinicAmount(treatment),
+    partner_id: treatment.partner_id ?? null,
   });
   if (error) throw new Error(`Falha ao criar débito do tratamento: ${error.message}`);
 }
@@ -45,7 +48,13 @@ export async function syncDebitAfterPriceChange(supabase: SupabaseClient, treatm
   }
   await supabase
     .from("treatment_debits")
-    .update({ amount: treatment.price, description: treatment.treatment_name, updated_at: new Date().toISOString() })
+    .update({
+      amount: treatment.price,
+      description: treatment.treatment_name,
+      clinic_amount: debitClinicAmount(treatment),
+      partner_id: treatment.partner_id ?? null,
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", debit.id);
 }
 
@@ -71,7 +80,32 @@ export async function ensureDebitsForTreatments(supabase: SupabaseClient, treatm
       treatment_id: t.id,
       description: t.treatment_name,
       amount: t.price,
+      clinic_amount: debitClinicAmount(t),
+      partner_id: t.partner_id ?? null,
     }))
   );
   if (error) throw new Error(`Falha ao criar débitos dos tratamentos: ${error.message}`);
+}
+
+/**
+ * Parceria marcada/alterada no tratamento: recalcula a parte da clínica de
+ * TODOS os débitos dele — inclusive os já pagos, porque o que o paciente pagou
+ * não muda, só a divisão pra contabilidade (é comum marcar o parceiro depois).
+ * Cada débito leva a mesma proporção (valor da clínica ÷ preço).
+ */
+export async function syncDebitsPartnerShare(supabase: SupabaseClient, treatment: Treatment): Promise<void> {
+  const { data } = await supabase.from("treatment_debits").select("id, amount").eq("treatment_id", treatment.id);
+  const hasPartner = !!treatment.partner_id && treatment.clinic_amount != null && Number(treatment.price) > 0;
+  const ratio = hasPartner ? Math.min(1, Number(treatment.clinic_amount) / Number(treatment.price)) : null;
+  const now = new Date().toISOString();
+  for (const d of data ?? []) {
+    await supabase
+      .from("treatment_debits")
+      .update({
+        clinic_amount: ratio == null ? null : Math.round(Number(d.amount) * ratio * 100) / 100,
+        partner_id: hasPartner ? treatment.partner_id : null,
+        updated_at: now,
+      })
+      .eq("id", d.id);
+  }
 }

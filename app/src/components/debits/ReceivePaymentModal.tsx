@@ -6,6 +6,7 @@ import { useEscapeToClose } from "@/lib/useEscapeToClose";
 import { formatMoneyDisplay, formatMoneyInput, parseMoneyInput } from "@/lib/money";
 import { PAYMENT_METHODS } from "@/lib/paymentMethods";
 import type { TreatmentDebit } from "@/lib/database.types";
+import { PixCharge } from "@/components/PixCharge";
 import uiStyles from "@/components/ui/ui.module.css";
 import styles from "@/styles/shell.module.css";
 
@@ -118,6 +119,12 @@ export function ReceivePaymentModal({
             <p style={{ fontSize: 12.5, color: "var(--warn)", margin: "-6px 0 10px" }}>
               Pagamento parcial — fica registrado como pago {formatMoney(receivedAmount)} e um novo débito de {formatMoney(remainder)} entra em aberto.
             </p>
+          )}
+
+          {paymentMethod === "Pix" && receivedAmount > 0 && debits[0] && (
+            <div style={{ marginTop: 6 }}>
+              <PixCharge clinicId={debits[0].clinic_id} amount={receivedAmount} patientId={debits[0].patient_id} />
+            </div>
           )}
 
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 14 }}>

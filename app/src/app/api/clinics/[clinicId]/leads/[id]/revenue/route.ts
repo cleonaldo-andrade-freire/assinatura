@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getClinicAndRole } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { clinicShare } from "@/lib/partnerShare";
 import { brPhoneVariants, toE164BR } from "@/lib/validation";
 
 /**
@@ -47,7 +48,7 @@ export async function GET(_req: Request, { params }: { params: { clinicId: strin
 
   const { data: debits } = await supabase
     .from("treatment_debits")
-    .select("id, description, amount, status, paid_at, payment_method")
+    .select("id, description, amount, clinic_amount, status, paid_at, payment_method")
     .eq("clinic_id", clinicId)
     .in("patient_id", patientIds);
 
@@ -63,7 +64,8 @@ export async function GET(_req: Request, { params }: { params: { clinicId: strin
       description: (d.description as string) || "Tratamento",
       detail: patientName,
       paymentMethod: d.payment_method ?? null,
-      amount: Number(d.amount),
+      // Parceria: o que o lead gerou pra clínica é só a parte dela.
+      amount: clinicShare(d),
     })),
     openTotal: open.reduce((s, d) => s + Number(d.amount), 0),
     openCount: open.length,

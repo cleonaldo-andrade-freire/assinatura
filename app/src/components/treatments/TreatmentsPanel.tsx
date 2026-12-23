@@ -198,7 +198,11 @@ export function TreatmentsPanel({
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {treatments.map((t) => {
-              const subtitleParts = [t.price_table_name, t.status === "finalizado" && t.finalized_at ? `finalizado em ${formatTimestampBR(t.finalized_at)}` : null].filter(
+              const subtitleParts = [
+                t.price_table_name,
+                t.status === "finalizado" && t.finalized_at ? `finalizado em ${formatTimestampBR(t.finalized_at)}` : null,
+                t.partner_id && t.clinic_amount != null ? `parceria · clínica R$ ${formatMoneyDisplay(Number(t.clinic_amount))}${t.partner_transfer_done_at ? " · repasse feito" : ""}` : null,
+              ].filter(
                 Boolean
               );
               return (

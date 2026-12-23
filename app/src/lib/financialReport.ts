@@ -22,6 +22,8 @@ export interface ReportItem {
   /** Visão "lancado": o débito já foi pago? */
   paid: boolean;
   paymentMethod: string | null;
+  /** Parceria: parte do parceiro dentro do valor (0 sem parceria). */
+  partnerAmount: number;
 }
 
 export interface ReportGroup {
@@ -49,6 +51,9 @@ export interface MonthlyReport {
   totalRevenue: number;
   /** Visão "lancado": quanto do lançado ainda está em aberto. */
   totalOpen: number;
+  /** Bruto recebido/lançado (o que o paciente pagou) e a parte de parceiros. */
+  totalGross: number;
+  totalPartner: number;
   totalExpenses: number;
   balance: number;
 }
@@ -62,6 +67,8 @@ export interface RevenueRow {
   amount: number;
   paid: boolean;
   paymentMethod: string | null;
+  /** Parte do parceiro dentro de `amount` (opcional, 0 sem parceria). */
+  partnerAmount?: number;
 }
 
 export interface ExpenseRow {
@@ -99,7 +106,7 @@ export function buildMonthlyReport(
       g = { name: r.name, day, rental: r.rental, items: [], total: 0 };
       map.set(key, g);
     }
-    g.items.push({ description: r.description, amount: r.amount, paid: r.paid, paymentMethod: r.paymentMethod });
+    g.items.push({ description: r.description, amount: r.amount, paid: r.paid, paymentMethod: r.paymentMethod, partnerAmount: r.partnerAmount ?? 0 });
     g.total += r.amount;
   }
   const groups = [...map.values()].sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name, "pt-BR"));
@@ -114,7 +121,10 @@ export function buildMonthlyReport(
     }))
     .sort((a, b) => a.day.localeCompare(b.day) || a.description.localeCompare(b.description, "pt-BR"));
 
-  const totalRevenue = revenue.reduce((s, r) => s + r.amount, 0);
+  // Receita = parte da clínica (o bruto menos o que é do parceiro).
+  const totalGross = revenue.reduce((s, r) => s + r.amount, 0);
+  const totalPartner = revenue.reduce((s, r) => s + (r.partnerAmount ?? 0), 0);
+  const totalRevenue = totalGross - totalPartner;
   const totalOpen = revenue.filter((r) => !r.paid).reduce((s, r) => s + r.amount, 0);
   const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
   return {
@@ -124,6 +134,8 @@ export function buildMonthlyReport(
     expenses,
     totalRevenue,
     totalOpen,
+    totalGross,
+    totalPartner,
     totalExpenses,
     balance: totalRevenue - totalExpenses,
   };
@@ -154,7 +166,7 @@ export async function getMonthlyReport(
 
   let debitsQuery = supabase
     .from("treatment_debits")
-    .select("amount, status, paid_at, created_at, description, payment_method, patients(name)")
+    .select("amount, clinic_amount, status, paid_at, created_at, description, payment_method, patients(name)")
     .eq("clinic_id", clinicId)
     .gte(dateCol, start)
     .lt(dateCol, end)
@@ -191,6 +203,7 @@ export async function getMonthlyReport(
       amount: Number(d.amount),
       paid: d.status === "pago",
       paymentMethod: (d.payment_method as string | null) ?? null,
+      partnerAmount: d.clinic_amount == null ? 0 : Math.max(0, Number(d.amount) - Number(d.clinic_amount)),
     })),
     ...((rentals.data ?? []) as Record<string, unknown>[]).map((r) => ({
       name: embeddedName(r.room_tenants) ?? "Locatário",
@@ -226,13 +239,13 @@ export function monthlyReportCsv(report: MonthlyReport): string {
   const money = (v: number) => formatMoneyDisplay(v);
   const lancado = report.view === "lancado";
   const header = lancado
-    ? ["Tipo", "Data", "Paciente / Fornecedor", "Descrição", "Situação", "Forma de pagamento", "Valor"]
-    : ["Tipo", "Data", "Paciente / Fornecedor", "Descrição", "Forma de pagamento", "Valor"];
+    ? ["Tipo", "Data", "Paciente / Fornecedor", "Descrição", "Situação", "Forma de pagamento", "Valor", "Parte do parceiro"]
+    : ["Tipo", "Data", "Paciente / Fornecedor", "Descrição", "Forma de pagamento", "Valor", "Parte do parceiro"];
   const lines: string[][] = [header];
-  const row = (cols: { tipo: string; data: string; nome: string; desc: string; sit: string; forma: string; valor: string }) =>
+  const row = (cols: { tipo: string; data: string; nome: string; desc: string; sit: string; forma: string; valor: string; parceiro?: string }) =>
     lancado
-      ? [cols.tipo, cols.data, cols.nome, cols.desc, cols.sit, cols.forma, cols.valor]
-      : [cols.tipo, cols.data, cols.nome, cols.desc, cols.forma, cols.valor];
+      ? [cols.tipo, cols.data, cols.nome, cols.desc, cols.sit, cols.forma, cols.valor, cols.parceiro ?? ""]
+      : [cols.tipo, cols.data, cols.nome, cols.desc, cols.forma, cols.valor, cols.parceiro ?? ""];
 
   const revenueLabel = lancado ? "Tratamento" : "Recebimento";
   for (const g of report.groups) {
@@ -246,6 +259,7 @@ export function monthlyReportCsv(report: MonthlyReport): string {
           sit: it.paid ? "Pago" : "Em aberto",
           forma: it.paymentMethod ?? "",
           valor: money(it.amount),
+          parceiro: it.partnerAmount > 0 ? money(it.partnerAmount) : "",
         })
       );
     }
@@ -268,7 +282,11 @@ export function monthlyReportCsv(report: MonthlyReport): string {
   }
   lines.push([]);
   const total = (label: string, v: number) => row({ tipo: "", data: "", nome: "", desc: label, sit: "", forma: "", valor: money(v) });
-  lines.push(total(lancado ? "Total lançado" : "Total recebido", report.totalRevenue));
+  if (report.totalPartner > 0) {
+    lines.push(total(lancado ? "Total lançado (bruto)" : "Total recebido (bruto)", report.totalGross));
+    lines.push(total("Parte de parceiros", report.totalPartner));
+  }
+  lines.push(total(lancado ? "Receita da clínica (lançada)" : "Receita da clínica (recebida)", report.totalRevenue));
   if (lancado) lines.push(total("Lançado e ainda em aberto", report.totalOpen));
   lines.push(total("Total de despesas pagas", report.totalExpenses));
   lines.push(total("Saldo do mês", report.balance));

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { clinicShare } from "@/lib/partnerShare";
 import { brDateOnly, firstOfNextMonth } from "@/lib/date";
 
 /**
@@ -110,7 +111,7 @@ async function monthTotals(supabase: SupabaseClient, clinicId: string, month: st
   const [debits, rentals, expenses] = await Promise.all([
     supabase
       .from("treatment_debits")
-      .select("amount, paid_at, description, patients(name)")
+      .select("amount, clinic_amount, paid_at, description, patients(name)")
       .eq("clinic_id", clinicId)
       .eq("status", "pago")
       .gte("paid_at", start)
@@ -133,15 +134,21 @@ async function monthTotals(supabase: SupabaseClient, clinicId: string, month: st
       .lt("paid_at", end)
       .order("paid_at", { ascending: false }),
   ]);
-  const received = sum(debits.data) + sum(rentals.data);
+  // Parceria: entra só a parte da clínica (o paciente pagou o integral).
+  const received = (debits.data ?? []).reduce((s, d) => s + clinicShare(d as { amount: number; clinic_amount: number | null }), 0) + sum(rentals.data);
   const expensesPaid = sum(expenses.data);
   const receivedEntries = groupReceivedEntries([
     ...(debits.data ?? []).map((d) => ({
       name: embeddedName(d.patients) ?? "Paciente",
       date: d.paid_at as string,
-      amount: Number(d.amount),
+      amount: clinicShare(d as { amount: number; clinic_amount: number | null }),
       rental: false,
-      items: [{ description: (d.description as string) || "Tratamento", amount: Number(d.amount) }],
+      items: [
+        {
+          description: ((d.description as string) || "Tratamento") + (d.clinic_amount == null ? "" : " (parte da clínica)"),
+          amount: clinicShare(d as { amount: number; clinic_amount: number | null }),
+        },
+      ],
     })),
     ...(rentals.data ?? []).map((r) => ({
       name: embeddedName(r.room_tenants) ?? "Locatário",

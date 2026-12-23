@@ -50,6 +50,10 @@ export interface Clinic {
   lead_bot_enabled: boolean;
   /** Módulo de locação da sala por turno (migration 073) — ligado só por SQL, por clínica. */
   room_rental_enabled: boolean;
+  /** Chave Pix da clínica (migration 087) — QR Code / copia e cola ao receber. */
+  pix_key: string | null;
+  pix_receiver_name: string | null;
+  pix_city: string | null;
   /** Campanhas de promoção por WhatsApp (migration 076) — ligado só por SQL, por clínica. */
   campaigns_enabled?: boolean;
   /** Portão do ritmo das campanhas: nenhuma mensagem de campanha sai antes disso. */
@@ -599,6 +603,24 @@ export interface Treatment {
   finalized_at: string | null;
   evolution_text: string | null;
   display_order: number;
+  /** Parceria (migration 086): parceiro e a parte da clínica em R$ — nulo = 100% da clínica. */
+  partner_id: string | null;
+  clinic_amount: number | null;
+  partner_transfer_done_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Dentista parceiro de outra especialidade (migration 086). */
+export interface Partner {
+  id: string;
+  clinic_id: string;
+  name: string;
+  specialty: string | null;
+  cro: string | null;
+  /** Percentual que fica com a clínica por padrão (só pré-preenche). */
+  default_clinic_pct: number;
+  active: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -623,6 +645,9 @@ export interface TreatmentDebit {
   paid_at: string | null;
   /** Já gerou um débito-remanescente (pagamento parcial) — bloqueia "Cancelar recebimento". */
   has_split: boolean;
+  /** Parte da clínica neste débito (parceria) — nulo = valor integral é da clínica. */
+  clinic_amount: number | null;
+  partner_id: string | null;
   receipt_id: string | null;
   created_by: string | null;
   created_at: string;

@@ -14,6 +14,7 @@ import { useEscapeToClose } from "@/lib/useEscapeToClose";
 import { formatMoneyDisplay, formatMoneyInput, parseMoneyInput } from "@/lib/money";
 import { formatTimestampBR, formatBRTime, formatDateOnlyBR } from "@/lib/date";
 import { sortFavoritesFirst, treatmentOptionLabel } from "@/lib/priceTables";
+import { PartnerFields, partnerPayload, type PartnerValue } from "@/components/treatments/PartnerFields";
 import { formatTreatmentsLines } from "@/lib/treatments";
 import type { PriceTable, PriceTableItem, Treatment, TreatmentEvolution } from "@/lib/database.types";
 import uiStyles from "@/components/ui/ui.module.css";
@@ -140,6 +141,7 @@ export function TreatmentDetailModal({
   const [showTreatmentSuggestions, setShowTreatmentSuggestions] = useState(false);
   const [price, setPrice] = useState("");
   const [toothSelection, setToothSelection] = useState<string[]>([]);
+  const [partner, setPartner] = useState<PartnerValue>({ partnerId: "", clinicAmount: "" });
   const [savingFields, setSavingFields] = useState(false);
 
   const [evolutions, setEvolutions] = useState<EvolutionWithLinks[]>([]);
@@ -190,6 +192,10 @@ export function TreatmentDetailModal({
     setTreatmentSearch(item ? treatmentOptionLabel(item) : treatment.treatment_name);
     setPrice(formatMoneyDisplay(treatment.price));
     setToothSelection(treatment.tooth_region ? [treatment.tooth_region] : []);
+    setPartner({
+      partnerId: treatment.partner_id ?? "",
+      clinicAmount: treatment.clinic_amount != null ? formatMoneyDisplay(Number(treatment.clinic_amount)) : "",
+    });
   }, [open, treatment, catalog]);
 
   useEffect(() => {
@@ -219,6 +225,11 @@ export function TreatmentDetailModal({
       push("Preencha tratamento e valor.");
       return;
     }
+    const partnerBody = partnerPayload(partner);
+    if (partnerBody.clinic_amount != null && partnerBody.clinic_amount > parseMoneyInput(price)) {
+      push("O valor da clínica não pode passar do valor do tratamento.");
+      return;
+    }
     setSavingFields(true);
     try {
       const res = await fetch(`/api/clinics/${clinicId}/treatments/${treatment.id}`, {
@@ -229,6 +240,7 @@ export function TreatmentDetailModal({
           tooth_region: toothSelection[0] || null,
           price: parseMoneyInput(price),
           price_table_name: selectedTable?.name ?? null,
+          ...partnerBody,
         }),
       });
       const data = await res.json();
@@ -523,6 +535,10 @@ export function TreatmentDetailModal({
 
                   <div style={{ marginTop: 10 }}>
                     <ToothRegionSelect value={toothSelection} onChange={setToothSelection} single />
+                  </div>
+
+                  <div style={{ marginTop: 12 }}>
+                    <PartnerFields clinicId={clinicId} price={price ? parseMoneyInput(price) : 0} value={partner} onChange={setPartner} />
                   </div>
 
                   <div style={{ display: "flex", gap: 10, marginTop: 14 }}>

@@ -10,6 +10,8 @@ const bodySchema = z.object({
   tooth_region: z.string().nullable().optional(),
   price: z.number().nonnegative(),
   price_table_name: z.string().nullable().optional(),
+  partner_id: z.string().uuid().nullable().optional(),
+  clinic_amount: z.number().nonnegative().nullable().optional(),
 });
 
 /** Tratamentos em aberto do paciente — usado pelo resumo no detalhe do
@@ -51,6 +53,11 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
     return NextResponse.json({ error: "invalid_body", message: parsed.error.issues[0]?.message }, { status: 400 });
   }
 
+  if (parsed.data.partner_id) {
+    const { data: partner } = await supabase.from("partners").select("id").eq("id", parsed.data.partner_id).eq("clinic_id", clinic.id).maybeSingle();
+    if (!partner) return NextResponse.json({ error: "partner_not_found" }, { status: 404 });
+  }
+
   const { data: treatment, error } = await supabase
     .from("treatments")
     .insert({
@@ -62,6 +69,8 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
       tooth_region: parsed.data.tooth_region || null,
       price: parsed.data.price,
       price_table_name: parsed.data.price_table_name || null,
+      partner_id: parsed.data.partner_id || null,
+      clinic_amount: parsed.data.partner_id ? (parsed.data.clinic_amount ?? null) : null,
       // Clínica de dentista único — nunca se escolhe quem é o responsável.
       dentist_name: clinic.dentist_name || clinic.name,
       status: "aberto",

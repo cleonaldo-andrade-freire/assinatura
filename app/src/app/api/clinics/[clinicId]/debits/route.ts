@@ -38,15 +38,21 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
     .maybeSingle();
   if (!patient) return NextResponse.json({ error: "patient_not_found" }, { status: 404 });
 
+  // Parceria: débito avulso ligado a tratamento com parceiro leva a mesma proporção.
+  let partnerShare: { clinic_amount: number; partner_id: string } | null = null;
   if (treatment_id) {
     const { data: treatment } = await supabase
       .from("treatments")
-      .select("id")
+      .select("id, price, partner_id, clinic_amount")
       .eq("id", treatment_id)
       .eq("clinic_id", clinic.id)
       .eq("patient_id", patient_id)
       .maybeSingle();
     if (!treatment) return NextResponse.json({ error: "treatment_not_found", message: "Tratamento não encontrado." }, { status: 404 });
+    if (treatment.partner_id && treatment.clinic_amount != null && Number(treatment.price) > 0) {
+      const ratio = Math.min(1, Number(treatment.clinic_amount) / Number(treatment.price));
+      partnerShare = { clinic_amount: Math.round(amount * ratio * 100) / 100, partner_id: treatment.partner_id };
+    }
   }
 
   const { data: debit, error } = await supabase
@@ -57,6 +63,8 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
       treatment_id: treatment_id ?? null,
       description,
       amount: Math.round(amount * 100) / 100,
+      clinic_amount: partnerShare?.clinic_amount ?? null,
+      partner_id: partnerShare?.partner_id ?? null,
     })
     .select("*")
     .single();

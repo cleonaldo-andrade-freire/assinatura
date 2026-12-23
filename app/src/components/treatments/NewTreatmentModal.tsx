@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ToothRegionSelect } from "@/components/budgets/ToothRegionSelect";
+import { PartnerFields, partnerPayload, type PartnerValue } from "@/components/treatments/PartnerFields";
 import { ToastStack, useToasts } from "@/components/ui/Toast";
 import { useEscapeToClose } from "@/lib/useEscapeToClose";
 import { formatMoneyDisplay, formatMoneyInput, parseMoneyInput } from "@/lib/money";
@@ -52,6 +53,7 @@ export function NewTreatmentModal({
   const [showTreatmentSuggestions, setShowTreatmentSuggestions] = useState(false);
   const [price, setPrice] = useState("");
   const [toothSelection, setToothSelection] = useState<string[]>([]);
+  const [partner, setPartner] = useState<PartnerValue>({ partnerId: "", clinicAmount: "" });
   const [saving, setSaving] = useState(false);
 
   useEscapeToClose(onClose, open);
@@ -64,6 +66,7 @@ export function NewTreatmentModal({
     setTreatmentSearch("");
     setPrice("");
     setToothSelection([]);
+    setPartner({ partnerId: "", clinicAmount: "" });
     setLoadingCatalog(true);
     fetch(`/api/clinics/${clinicId}/price-tables/catalog`)
       .then((res) => res.json())
@@ -91,6 +94,11 @@ export function NewTreatmentModal({
       push("Preencha tratamento e valor.");
       return;
     }
+    const partnerBody = partnerPayload(partner);
+    if (partnerBody.clinic_amount != null && partnerBody.clinic_amount > parseMoneyInput(price)) {
+      push("O valor da clínica não pode passar do valor do tratamento.");
+      return;
+    }
     setSaving(true);
     try {
       const regions = toothSelection.length > 0 ? toothSelection : [""];
@@ -104,6 +112,7 @@ export function NewTreatmentModal({
               tooth_region: toothRegion || null,
               price: parseMoneyInput(price),
               price_table_name: selectedTable?.name ?? null,
+              ...partnerBody,
             }),
           }).then(async (res) => ({ ok: res.ok, data: await res.json() }))
         )
@@ -271,6 +280,8 @@ export function NewTreatmentModal({
           )}
 
           <ToothRegionSelect value={toothSelection} onChange={setToothSelection} />
+
+          <PartnerFields clinicId={clinicId} price={price ? parseMoneyInput(price) : 0} value={partner} onChange={setPartner} />
         </div>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 14, marginTop: 10, borderTop: "1px solid var(--line-soft)", flexShrink: 0 }}>

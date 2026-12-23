@@ -37,6 +37,20 @@ describe("financialReport", () => {
     expect(r.balance).toBe(650);
   });
 
+  it("parceria: receita da clínica desconta a parte do parceiro", () => {
+    const r = buildMonthlyReport(
+      "2026-11",
+      "recebido",
+      [{ ...rev("Ana", "2026-11-03T15:00:00Z", "Canal", 1000), partnerAmount: 500 }, rev("Bia", "2026-11-04T15:00:00Z", "Limpeza", 200)],
+      [{ paid_at: "2026-11-05T15:00:00Z", description: "Luz", category: null, payment_method: null, amount: 100 }]
+    );
+    expect(r.totalGross).toBe(1200);
+    expect(r.totalPartner).toBe(500);
+    expect(r.totalRevenue).toBe(700);
+    expect(r.balance).toBe(600);
+    expect(monthlyReportCsv(r)).toContain("Parte de parceiros");
+  });
+
   it("visão lançado soma o que ainda está em aberto", () => {
     const r = buildMonthlyReport("2026-11", "lancado", [rev("Ana", "2026-11-03T15:00:00Z", "Canal", 900, false)], []);
     expect(r.totalOpen).toBe(900);

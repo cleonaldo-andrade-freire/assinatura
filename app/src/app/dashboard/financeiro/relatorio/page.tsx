@@ -86,11 +86,19 @@ export default async function RelatorioFinanceiroPage({
 
         <div className={r.cards}>
           <div className={r.card}>
-            <div className={r.cardLabel}>{lancado ? "Lançado" : "Recebido"}</div>
+            <div className={r.cardLabel}>{report.totalPartner > 0 ? "Receita da clínica" : lancado ? "Lançado" : "Recebido"}</div>
             <div className={r.cardValue}>{money(report.totalRevenue)}</div>
             <div className={r.cardHint}>
-              {report.groups.length} {lancado ? "atendimento" : "recebimento"}
-              {report.groups.length === 1 ? "" : "s"} · {itemCount} {itemCount === 1 ? "item" : "itens"}
+              {report.totalPartner > 0 ? (
+                <>
+                  {lancado ? "lançado" : "recebido"} {money(report.totalGross)} − parceiros {money(report.totalPartner)}
+                </>
+              ) : (
+                <>
+                  {report.groups.length} {lancado ? "atendimento" : "recebimento"}
+                  {report.groups.length === 1 ? "" : "s"} · {itemCount} {itemCount === 1 ? "item" : "itens"}
+                </>
+              )}
             </div>
           </div>
           {lancado && (
@@ -156,6 +164,11 @@ export default async function RelatorioFinanceiroPage({
                             {it.description}
                             {lancado && !it.paid && <span className={r.badgeOpen}>em aberto</span>}
                             {it.paymentMethod && <div className={r.method}>{it.paymentMethod}</div>}
+                            {it.partnerAmount > 0 && (
+                              <div className={r.method}>
+                                parceiro {money(it.partnerAmount)} · clínica {money(it.amount - it.partnerAmount)}
+                              </div>
+                            )}
                           </td>
                           <td className={r.num}>{money(it.amount)}</td>
                         </tr>
@@ -168,8 +181,22 @@ export default async function RelatorioFinanceiroPage({
                       ),
                     ];
                   })}
+                  {report.totalPartner > 0 && (
+                    <>
+                      <tr className={r.subtotal}>
+                        <td colSpan={3}>{lancado ? "Total lançado (bruto)" : "Total recebido (bruto)"}</td>
+                        <td className={r.num}>{money(report.totalGross)}</td>
+                      </tr>
+                      <tr className={r.subtotal}>
+                        <td colSpan={3}>Parte de parceiros</td>
+                        <td className={r.num}>− {money(report.totalPartner)}</td>
+                      </tr>
+                    </>
+                  )}
                   <tr className={r.grandTotal}>
-                    <td colSpan={3}>{lancado ? "Total lançado no mês" : "Total recebido no mês"}</td>
+                    <td colSpan={3}>
+                      {report.totalPartner > 0 ? "Receita da clínica no mês" : lancado ? "Total lançado no mês" : "Total recebido no mês"}
+                    </td>
                     <td className={r.num}>{money(report.totalRevenue)}</td>
                   </tr>
                 </tbody>

@@ -8,6 +8,7 @@ import { LogoUpload } from "@/components/LogoUpload";
 import { ConnectWhatsApp } from "@/components/ConnectWhatsApp";
 import { LeadAlertSettings } from "@/components/LeadAlertSettings";
 import { LeadGreetingSettings } from "@/components/LeadGreetingSettings";
+import { PixSettings } from "@/components/PixSettings";
 import { PlanPicker } from "@/components/PlanPicker";
 import { AgentDiagnosticCheck } from "@/components/AgentDetector";
 import { getPendingInvoice, listPayments, PAYMENT_STATUS_LABEL, type AsaasPayment } from "@/lib/asaas";
@@ -153,6 +154,40 @@ export default async function SettingsPage({ searchParams }: { searchParams: { s
           <div className={styles.panelBody}>
             <p style={{ fontSize: 13.5, color: "var(--ink-soft)", margin: 0 }}>
               Convide atendentes e colaboradores para acessar o sistema com permissões diferenciadas.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {role === "owner" && (
+        <div className={styles.panel}>
+          <div className={styles.panelHeader}>
+            <p className={styles.panelHeaderTitle}>Pix da clínica</p>
+          </div>
+          <div className={styles.panelBody}>
+            <PixSettings
+              clinicId={clinic.id}
+              initialKey={clinic.pix_key}
+              initialName={clinic.pix_receiver_name}
+              initialCity={clinic.pix_city}
+              clinicName={clinic.name}
+            />
+          </div>
+        </div>
+      )}
+
+      {role === "owner" && (
+        <div className={styles.panel}>
+          <div className={styles.panelHeader} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <p className={styles.panelHeaderTitle}>Parceiros</p>
+            <Link href="/dashboard/configuracoes/parceiros" className={`${styles.btn} ${styles.btnGhost}`} style={{ fontSize: 13 }}>
+              Gerenciar parceiros
+            </Link>
+          </div>
+          <div className={styles.panelBody}>
+            <p style={{ fontSize: 13.5, color: "var(--ink-soft)", margin: 0 }}>
+              Dentistas de outras especialidades que atendem em parceria (ex.: 50% pra cada). O paciente paga o valor
+              integral; a receita da clínica no Financeiro conta só a parte dela.
             </p>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getCurrentClinic } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { TreatmentDebit } from "@/lib/database.types";
+import { splitClinicAmount } from "@/lib/partnerShare";
 
 const bodySchema = z.object({
   debit_ids: z.array(z.string().uuid()).min(1),
@@ -74,10 +75,12 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
   // Parcial — só chega aqui com exatamente 1 débito (validado acima).
   const original = debits[0];
   const remainder = (toCents(original.amount) - receivedCents) / 100;
+  // Parceria: a parte da clínica é dividida na mesma proporção do pagamento.
+  const share = splitClinicAmount(Number(original.amount), original.clinic_amount == null ? null : Number(original.clinic_amount), received_amount);
 
   const { data: paid, error: payError } = await supabase
     .from("treatment_debits")
-    .update({ status: "pago", payment_method, paid_at: now, amount: received_amount, has_split: true, updated_at: now })
+    .update({ status: "pago", payment_method, paid_at: now, amount: received_amount, clinic_amount: share.paid, has_split: true, updated_at: now })
     .eq("id", original.id)
     .select("*")
     .single();
@@ -91,6 +94,8 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
       treatment_id: original.treatment_id,
       description: `${original.description} (1/2)`,
       amount: remainder,
+      clinic_amount: share.remainder,
+      partner_id: original.partner_id ?? null,
     })
     .select("*")
     .single();

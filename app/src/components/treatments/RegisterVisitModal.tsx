@@ -9,6 +9,7 @@ import { ToastStack, useToasts } from "@/components/ui/Toast";
 import { brDateOnly } from "@/lib/date";
 import { formatMoneyDisplay } from "@/lib/money";
 import { PAYMENT_METHODS } from "@/lib/paymentMethods";
+import { PixCharge } from "@/components/PixCharge";
 import { buildVisitText } from "@/lib/treatments";
 import { appendDictated, useDictation } from "@/lib/useDictation";
 import { useEscapeToClose } from "@/lib/useEscapeToClose";
@@ -82,6 +83,8 @@ export function RegisterVisitModal({
   const [notifyPatient, setNotifyPatient] = useState(false);
   const [receiveNow, setReceiveNow] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState(DEFAULT_PAYMENT_METHOD);
+  // Parceria: o repasse acontece logo após o procedimento — vem marcado.
+  const [partnerTransferDone, setPartnerTransferDone] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const dictation = useDictation((dictated) => {
@@ -104,6 +107,7 @@ export function RegisterVisitModal({
     setNotifyPatient(false);
     setReceiveNow(true);
     setPaymentMethod(DEFAULT_PAYMENT_METHOD);
+    setPartnerTransferDone(true);
     setReloadKey((k) => k + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -151,6 +155,7 @@ export function RegisterVisitModal({
   }
 
   const willReceive = receiveNow && total > 0;
+  const hasPartner = treatments.some((t) => selected.has(t.id) && t.partner_id);
   // Cada etapa só libera a seguinte quando está completa.
   const stepValid = [selected.size > 0, text.trim().length > 0 && !!evolutionDate, !willReceive || !!paymentMethod];
   const canReach = (target: Step) => stepValid.slice(0, target).every(Boolean);
@@ -178,6 +183,7 @@ export function RegisterVisitModal({
           notify_patient: notifyPatient,
           payment_method: willReceive ? paymentMethod : null,
           appointment_id: appointmentId ?? null,
+          partner_transfer_done: hasPartner ? partnerTransferDone : false,
         })
       );
       images.forEach((item) => {
@@ -357,10 +363,22 @@ export function RegisterVisitModal({
                       </select>
                     </div>
                   )}
+                  {willReceive && paymentMethod === "Pix" && <PixCharge clinicId={clinicId} amount={total} patientId={patientId} compact />}
                   <p style={{ fontSize: 12, color: "var(--ink-faint)", margin: 0 }}>
                     Pagamento parcial? Desmarque e lance pela aba Débitos, que divide o saldo automaticamente.
                   </p>
                 </>
+              )}
+              {hasPartner && (
+                <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={partnerTransferDone}
+                    onChange={(e) => setPartnerTransferDone(e.target.checked)}
+                    style={{ width: 18, height: 18, accentColor: "var(--brand)" }}
+                  />
+                  Repasse ao parceiro feito
+                </label>
               )}
               {appointmentId && (
                 <p style={{ fontSize: 12.5, color: "var(--ink-soft)", margin: "6px 0 0" }}>Ao salvar, o agendamento é marcado como Atendido.</p>

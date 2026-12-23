@@ -17,6 +17,8 @@ const bodySchema = z.object({
   payment_method: z.string().min(1).nullable(),
   /** Agendamento de onde o atendimento foi iniciado ("Iniciar atendimento" na agenda) — vira "atendido" no fim. */
   appointment_id: z.string().uuid().nullable().optional(),
+  /** Parceria: "Repasse ao parceiro feito" (vem marcado na tela). */
+  partner_transfer_done: z.boolean().optional(),
 });
 
 /**
@@ -117,7 +119,7 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_body", message: parsed.error.issues[0]?.message }, { status: 400 });
   }
-  const { treatment_ids, evolution_date, evolution_text, finalize, notify_patient, payment_method, appointment_id } = parsed.data;
+  const { treatment_ids, evolution_date, evolution_text, finalize, notify_patient, payment_method, appointment_id, partner_transfer_done } = parsed.data;
 
   const images = form.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);
   if (images.length > MAX_EVOLUTION_IMAGES) {
@@ -236,6 +238,17 @@ export async function POST(req: NextRequest, { params }: { params: { clinicId: s
       return NextResponse.json({ error: "update_failed", message: error.message }, { status: 500 });
     }
     finalized = (data as Treatment[]) ?? [];
+  }
+
+  // 2b. Repasse ao parceiro — só registro, não bloqueia nada se falhar.
+  const partnerIds = treatments.filter((t) => t.partner_id).map((t) => t.id);
+  if (partner_transfer_done && partnerIds.length > 0) {
+    const { error: transferError } = await supabase
+      .from("treatments")
+      .update({ partner_transfer_done_at: now })
+      .in("id", partnerIds)
+      .eq("clinic_id", clinic.id);
+    if (transferError) console.error("Falha ao registrar o repasse ao parceiro:", transferError);
   }
 
   // 3. Pagamento integral
