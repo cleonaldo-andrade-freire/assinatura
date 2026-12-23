@@ -16,6 +16,7 @@ export function PatientForm({ clinicId, patient, onSuccess, isModal }: { clinicI
   const [birthDate, setBirthDate] = useState(patient?.birth_date ?? "");
   const [rg, setRg] = useState(patient?.rg ?? "");
   const [occupation, setOccupation] = useState(patient?.occupation ?? "");
+  const [sex, setSex] = useState<"" | "F" | "M">(patient?.sex ?? "");
   const [address, setAddress] = useState(patient?.address ?? "");
   const [notes, setNotes] = useState(patient?.notes ?? "");
   const [saving, setSaving] = useState(false);
@@ -42,6 +43,7 @@ export function PatientForm({ clinicId, patient, onSuccess, isModal }: { clinicI
           birth_date: birthDate.trim() || undefined,
           rg: rg.trim() || undefined,
           occupation: occupation.trim() || undefined,
+          sex: sex || undefined,
           address: address.trim() || undefined,
           notes: notes.trim() || undefined,
         }),
@@ -134,6 +136,19 @@ export function PatientForm({ clinicId, patient, onSuccess, isModal }: { clinicI
               {birthDateError && <div style={{ color: "var(--danger)", fontSize: 12.5, marginTop: 5 }}>{birthDateError}</div>}
             </div>
 
+            <div className={styles.field}>
+              <label htmlFor="patientSex" className={styles.label}>
+                Sexo (opcional)
+              </label>
+              <select id="patientSex" className={styles.input} value={sex} onChange={(e) => setSex(e.target.value as "" | "F" | "M")}>
+                <option value="">Não informado</option>
+                <option value="F">Feminino</option>
+                <option value="M">Masculino</option>
+              </select>
+            </div>
+          </div>
+
+          <div className={styles.formRow}>
             <div className={styles.field}>
               <label htmlFor="patientRg" className={styles.label}>
                 RG (opcional)

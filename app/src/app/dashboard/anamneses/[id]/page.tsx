@@ -4,6 +4,7 @@ import { getClinicAndRole } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ClinicShell } from "@/components/clinic/ClinicShell";
 import { AnamnesisActions } from "@/components/AnamnesisActions";
+import { AnamnesisAiCard } from "@/components/AnamnesisAiCard";
 import { formatTimestampBR, formatBRDateTime } from "@/lib/date";
 import { answerColor } from "@/lib/anamnesisView";
 import type { Anamnesis, Signature } from "@/lib/database.types";
@@ -59,6 +60,16 @@ export default async function AnamnesisDetailPage({ params }: { params: { id: st
         </Link>
       }
     >
+      <AnamnesisAiCard
+        clinicId={clinic.id}
+        anamnesisId={typedAnamnesis.id}
+        analysis={typedAnamnesis.ai_analysis}
+        analyzedAt={typedAnamnesis.ai_analysis_at}
+        error={typedAnamnesis.ai_analysis_error}
+        signedAt={typedSignature?.signed_at_server ?? null}
+        filled={!!typedAnamnesis.filled_at}
+      />
+
       <div className={styles.panel}>
         <div className={styles.panelHeader}>
           <p className={styles.panelHeaderTitle}>Respostas da anamnese</p>

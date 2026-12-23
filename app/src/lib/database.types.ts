@@ -98,6 +98,22 @@ export interface Anamnesis {
   sent_whatsapp_at: string | null;
   /** Quando o paciente respondeu as perguntas (rascunho ou envio final) — ver migration 078. */
   filled_at: string | null;
+  /** Análise por IA gerada depois da assinatura — ver lib/anamnesisAi.ts e migration 084. */
+  ai_analysis: AnamnesisAiAnalysis | null;
+  ai_analysis_at: string | null;
+  /** Última falha da geração (mensagem curta pra tela). */
+  ai_analysis_error: string | null;
+}
+
+export type AnamnesisAiMedication = "amoxicilina" | "dexametasona" | "tylex";
+export type AnamnesisAiMedStatus = "liberado" | "cautela" | "evitar";
+
+export interface AnamnesisAiAnalysis {
+  perfil: string;
+  alertas: { nivel: "alto" | "atencao"; texto: string }[];
+  medicamentos: { medicamento: AnamnesisAiMedication; situacao: AnamnesisAiMedStatus; observacao: string }[];
+  sugestoes: string[];
+  confirmar: string[];
 }
 
 export interface Signature {
@@ -188,6 +204,8 @@ export interface Patient {
   rg: string | null;
   occupation: string | null;
   address: string | null;
+  /** Sexo (F/M), perguntado na anamnese — migration 084. */
+  sex: "F" | "M" | null;
   created_at: string;
   updated_at: string;
 }
@@ -887,7 +905,11 @@ export interface Lead {
   /** Lead tirado do quadro (agendado antigo ou arquivado à mão) — sai das
    * colunas, mantém o histórico, aparece na lista "Arquivados". Migration 067. */
   archived_at: string | null;
+  /** Origem do contato: anúncio (padrão) ou indicação — migration 085. */
+  source: LeadSource;
 }
+
+export type LeadSource = "trafego_pago" | "indicacao";
 
 export type LeadMessageRole = "patient" | "bot" | "staff";
 

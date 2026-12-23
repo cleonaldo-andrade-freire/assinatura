@@ -1,9 +1,13 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isValidToken } from "@/lib/validation";
 import { savePdf } from "@/lib/pdfStorage";
 import { notifyClinicSigned } from "@/lib/evolution";
+import { runAnamnesisAnalysis } from "@/lib/anamnesisAi";
+
+export const maxDuration = 120;
 
 /**
  * Chamado pela página pública /assinatura quando o paciente confirma a
@@ -73,6 +77,9 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
   if (insertError) {
     return NextResponse.json({ error: "insert_failed" }, { status: 500 });
   }
+
+  // Análise por IA depois da resposta — ver submit/route.ts.
+  waitUntil(runAnamnesisAnalysis(supabase, anamnesis.id));
 
   const { data: clinic } = await supabase.from("clinics").select("*").eq("id", anamnesis.clinic_id).single();
   if (clinic) {

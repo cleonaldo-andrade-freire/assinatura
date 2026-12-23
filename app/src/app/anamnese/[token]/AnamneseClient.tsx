@@ -18,6 +18,7 @@ interface AnamnesisData {
   patient_rg: string | null;
   patient_birth_date: string | null;
   patient_occupation: string | null;
+  patient_sex: "F" | "M" | null;
   patient_address: string | null;
   answers: { question: string; answer: string }[];
   already_signed: boolean;
@@ -50,6 +51,7 @@ export function AnamneseClient({ token }: { token: string }) {
   const [isFetchingCep, setIsFetchingCep] = useState(false);
   const [phone, setPhone] = useState("");
   const [occupation, setOccupation] = useState("");
+  const [sex, setSex] = useState<"" | "F" | "M">("");
 
   const [mainComplaint, setMainComplaint] = useState("");
 
@@ -118,6 +120,7 @@ export function AnamneseClient({ token }: { token: string }) {
         setRg(data.patient_rg || "");
         setBirthDate(data.patient_birth_date || "");
         setOccupation(data.patient_occupation || "");
+        setSex(data.patient_sex || "");
         
         // Se vier com endereço pré-preenchido, a gente pode colocar tudo no "street" ou tentar quebrar
         // Como no backend tá uma string só, vamos jogar no campo da Rua provisoriamente, se não houver cep.
@@ -165,6 +168,7 @@ export function AnamneseClient({ token }: { token: string }) {
     setFormError("");
     if (step === "identificacao") {
       if (!name.trim()) return setFormError("Nome é obrigatório.");
+      if (!sex) return setFormError("Informe o sexo.");
       if (cpf && !isValidCPF(cpf)) return setFormError("CPF inválido. Verifique se a numeração está correta.");
 
       // Se não houver perguntas, pula a etapa de saúde direto pra assinatura
@@ -229,6 +233,7 @@ export function AnamneseClient({ token }: { token: string }) {
       birth_date: birthDate || undefined,
       rg: rg.trim() || undefined,
       occupation: occupation.trim() || undefined,
+      patient_sex: sex || undefined,
       address: buildAddress(),
       ...(withAnswers ? { answers: buildAnswers() } : {}),
     };
@@ -423,9 +428,19 @@ export function AnamneseClient({ token }: { token: string }) {
               </div>
             </div>
 
-            <div className={styles.formGroup}>
-              <label className={styles.label}>Ocupação / Profissão (opcional)</label>
-              <input type="text" className={styles.input} value={occupation} onChange={e => setOccupation(e.target.value)} placeholder="Ex: Professor" />
+            <div className={styles.formRow}>
+              <div>
+                <label className={styles.label}>Sexo</label>
+                <select className={styles.input} value={sex} onChange={e => setSex(e.target.value as "" | "F" | "M")}>
+                  <option value="">Selecione</option>
+                  <option value="F">Feminino</option>
+                  <option value="M">Masculino</option>
+                </select>
+              </div>
+              <div>
+                <label className={styles.label}>Ocupação / Profissão (opcional)</label>
+                <input type="text" className={styles.input} value={occupation} onChange={e => setOccupation(e.target.value)} placeholder="Ex: Professor" />
+              </div>
             </div>
 
             <div className={styles.formRow}>

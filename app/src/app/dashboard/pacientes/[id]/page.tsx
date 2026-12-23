@@ -20,6 +20,7 @@ import { DebitsPanel } from "@/components/debits/DebitsPanel";
 import { PatientImagesPanel } from "@/components/patientImages/PatientImagesPanel";
 import { PatientAppointmentsTable } from "@/components/dashboard/PatientAppointmentsTable";
 import { NewAnamnesisTrigger } from "@/components/NewAnamnesisTrigger";
+import { AnamnesisAiCard } from "@/components/AnamnesisAiCard";
 import { NewCertificateTrigger } from "@/components/NewCertificateTrigger";
 import { NewPrescriptionTrigger } from "@/components/NewPrescriptionTrigger";
 import { formatTimestampBR, formatBRDateTime, formatDateOnlyBR } from "@/lib/date";
@@ -310,6 +311,29 @@ export default async function EditPatientPage({
     }
   }
   const anamnesesTotalPages = Math.max(1, Math.ceil(anamnesesCount / DOCS_PAGE_SIZE));
+
+  // Análise por IA da anamnese mais recente (assinada, ou só respondida) —
+  // fica acima das abas, à vista na hora de prescrever. Independe da paginação.
+  let latestAnalysed: { anamnesis: Anamnesis; signedAt: string | null } | null = null;
+  if (role === "owner" && patient.phone) {
+    const { data: recent } = await supabase
+      .from("anamneses")
+      .select("*")
+      .eq("clinic_id", clinic.id)
+      .eq("patient_phone", patient.phone)
+      .order("created_at", { ascending: false })
+      .limit(5);
+    const recentList = (recent as Anamnesis[]) ?? [];
+    if (recentList.length > 0) {
+      const { data: sigs } = await supabase
+        .from("signatures")
+        .select("anamnesis_id, signed_at_server")
+        .in("anamnesis_id", recentList.map((a) => a.id));
+      const signedAtById = new Map((sigs ?? []).map((s) => [s.anamnesis_id as string, s.signed_at_server as string]));
+      const pick = recentList.find((a) => signedAtById.has(a.id)) ?? recentList.find((a) => a.filled_at);
+      if (pick) latestAnalysed = { anamnesis: pick, signedAt: signedAtById.get(pick.id) ?? null };
+    }
+  }
 
   const anamnesesPanel = role !== "owner" ? null : !patient.phone ? (
     <div className={styles.emptyState}>Cadastre o WhatsApp do paciente pra ver as anamneses vinculadas.</div>
@@ -633,6 +657,18 @@ export default async function EditPatientPage({
           ⚠️ O telefone deste paciente foi marcado como <strong>número errado</strong> numa campanha do WhatsApp. Confirme o número com o paciente e
           atualize em Dados pessoais.
         </div>
+      )}
+      {latestAnalysed && (
+        <AnamnesisAiCard
+          compact
+          clinicId={clinic.id}
+          anamnesisId={latestAnalysed.anamnesis.id}
+          analysis={latestAnalysed.anamnesis.ai_analysis}
+          analyzedAt={latestAnalysed.anamnesis.ai_analysis_at}
+          error={latestAnalysed.anamnesis.ai_analysis_error}
+          signedAt={latestAnalysed.signedAt}
+          filled={!!latestAnalysed.anamnesis.filled_at}
+        />
       )}
       <PatientTabs
         initialTab={activeTab}

@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
   const [{ data: clinic }, { data: signature }, { data: patient }] = await Promise.all([
     supabase.from("clinics").select("name, logo_url").eq("id", anamnesis.clinic_id).single(),
     supabase.from("signatures").select("id").eq("anamnesis_id", anamnesis.id).maybeSingle(),
-    anamnesis.patient_phone ? supabase.from("patients").select("cpf, rg, birth_date, occupation, address").eq("clinic_id", anamnesis.clinic_id).eq("phone", anamnesis.patient_phone).maybeSingle() : Promise.resolve({ data: null }),
+    anamnesis.patient_phone ? supabase.from("patients").select("cpf, rg, birth_date, occupation, address, sex").eq("clinic_id", anamnesis.clinic_id).eq("phone", anamnesis.patient_phone).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
   return NextResponse.json({
@@ -41,6 +41,7 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
     patient_birth_date: patient?.birth_date || null,
     patient_occupation: patient?.occupation || null,
     patient_address: patient?.address || null,
+    patient_sex: patient?.sex || null,
     answers: anamnesis.answers,
     already_signed: signature !== null,
     signature_id: signature?.id ?? null,

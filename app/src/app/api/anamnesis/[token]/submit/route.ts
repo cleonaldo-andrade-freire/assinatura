@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isValidToken } from "@/lib/validation";
@@ -9,6 +10,10 @@ import { notifyClinicSigned } from "@/lib/evolution";
 import { buildAnamnesisSignedPdf } from "@/lib/anamnesisSignaturePdf";
 import { ensureUniqueAnamnesisSignatureCode } from "@/lib/validationCode";
 import { anamnesisFormSchema, saveAnamnesisForm } from "@/lib/anamnesisForm";
+import { runAnamnesisAnalysis } from "@/lib/anamnesisAi";
+
+// A análise por IA roda depois da resposta (waitUntil) e pode levar ~1 min.
+export const maxDuration = 120;
 
 const strokeSchema = z.object({ 
   index: z.number(), 
@@ -179,7 +184,17 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
     return NextResponse.json({ error: "signature_failed", message: signatureError.message }, { status: 500 });
   }
 
-  // 10. Avisa a dentista no WhatsApp (número de avisos em Configurações).
+  // 10. Análise por IA (perfil + amoxicilina/dexa/Tylex) depois da resposta —
+  // o paciente não espera por ela. Falha fica em ai_analysis_error e a tela
+  // da dentista oferece "gerar de novo".
+  waitUntil(
+    runAnamnesisAnalysis(supabase, anamnesis.id, {
+      sex: payload.patient_sex ?? null,
+      birthDate: payload.birth_date ?? null,
+    })
+  );
+
+  // 11. Avisa a dentista no WhatsApp (número de avisos em Configurações).
   // Best-effort: sendText nunca lança, e falha aqui não desfaz a assinatura.
   if (clinic) {
     await notifyClinicSigned(

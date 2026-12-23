@@ -16,6 +16,8 @@ export const anamnesisFormSchema = z.object({
   rg: z.string().optional().nullable(),
   occupation: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
+  // Sexo (F/M) — entra na análise por IA (gestação/amamentação mudam a conduta).
+  patient_sex: z.enum(["F", "M"]).optional().nullable(),
   // Ausente no rascunho da 1ª etapa (identificação): o paciente ainda não
   // respondeu as perguntas, e não queremos sobrescrever o modelo vazio.
   answers: z.array(z.object({ question: z.string(), answer: z.string() })).optional(),
@@ -92,6 +94,7 @@ export async function saveAnamnesisForm(
     rg: form.rg || null,
     occupation: form.occupation || null,
     address: form.address || null,
+    sex: form.patient_sex || null,
   };
 
   if (patientId) {
