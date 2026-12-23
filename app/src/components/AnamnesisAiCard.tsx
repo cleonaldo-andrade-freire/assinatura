@@ -7,19 +7,19 @@ import type { AnamnesisAiAnalysis, AnamnesisAiMedStatus, AnamnesisAiMedication }
 import { formatBRDateTime } from "@/lib/date";
 import styles from "@/styles/shell.module.css";
 
-const MED_LABEL: Record<AnamnesisAiMedication, string> = {
+export const MED_LABEL: Record<AnamnesisAiMedication, string> = {
   amoxicilina: "Amoxicilina",
   dexametasona: "Dexametasona",
   tylex: "Tylex",
 };
 
-const STATUS_LABEL: Record<AnamnesisAiMedStatus, string> = {
+export const STATUS_LABEL: Record<AnamnesisAiMedStatus, string> = {
   liberado: "Liberado",
   cautela: "Cautela",
   evitar: "Evitar",
 };
 
-const STATUS_COLORS: Record<AnamnesisAiMedStatus, { fg: string; bg: string }> = {
+export const STATUS_COLORS: Record<AnamnesisAiMedStatus, { fg: string; bg: string }> = {
   liberado: { fg: "var(--brand)", bg: "var(--brand-tint)" },
   cautela: { fg: "var(--warn)", bg: "var(--warn-tint)" },
   evitar: { fg: "var(--danger)", bg: "var(--danger-tint)" },
@@ -48,13 +48,20 @@ interface Props {
  * amoxicilina, dexametasona e Tylex pra este paciente. Na ficha do paciente
  * aparece compacto, acima das abas; na página da anamnese, completo.
  */
-export function AnamnesisAiCard({ clinicId, anamnesisId, analysis: initial, analyzedAt: initialAt, error: initialError, signedAt, filled, compact }: Props) {
+export type AnamnesisAiSource = Omit<Props, "compact">;
+
+/**
+ * Estado da análise: a que veio do servidor, a geração à mão ("Gerar de
+ * novo"), a espera pela que sai em segundo plano logo após a assinatura e a
+ * geração automática pra anamnese assinada que ainda não tem. Usado pelo
+ * cartão do painel e pela tela da anamnese no app do celular.
+ */
+export function useAnamnesisAnalysis({ clinicId, anamnesisId, analysis: initial, analyzedAt: initialAt, error: initialError, signedAt }: AnamnesisAiSource) {
   const router = useRouter();
   const [analysis, setAnalysis] = useState(initial);
   const [analyzedAt, setAnalyzedAt] = useState(initialAt);
   const [error, setError] = useState(initialError);
   const [generating, setGenerating] = useState(false);
-  const [expanded, setExpanded] = useState(!compact);
   const autoTried = useRef(false);
 
   useEffect(() => {
@@ -101,6 +108,16 @@ export function AnamnesisAiCard({ clinicId, anamnesisId, analysis: initial, anal
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [analysis, error, signedAt, justSigned]);
 
+  /** Sem análise ainda, mas ela está a caminho (gerando agora ou em segundo plano). */
+  const busy = !analysis && (generating || waitingBackground || (!error && !!signedAt));
+  return { analysis, analyzedAt, error, generating, busy, generate };
+}
+
+export function AnamnesisAiCard(props: Props) {
+  const { anamnesisId, signedAt, filled, compact } = props;
+  const { analysis, analyzedAt, error, generating, busy, generate } = useAnamnesisAnalysis(props);
+  const [expanded, setExpanded] = useState(!compact);
+
   if (!signedAt && !filled) return null;
 
   const header = (
@@ -122,7 +139,6 @@ export function AnamnesisAiCard({ clinicId, anamnesisId, analysis: initial, anal
   );
 
   if (!analysis) {
-    const busy = generating || waitingBackground || (!error && !!signedAt);
     return (
       <div className={styles.panel}>
         {header}

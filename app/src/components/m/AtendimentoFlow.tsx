@@ -8,6 +8,8 @@ import { formatMoneyDisplay } from "@/lib/money";
 import { formatCPF, isValidCPF } from "@/lib/validation";
 import type { Treatment, TreatmentDebit } from "@/lib/database.types";
 import { BottomSheet } from "./BottomSheet";
+import { MedChips } from "@/components/m/MobileAnamnesisAi";
+import type { AnamnesisAiAnalysis } from "@/lib/database.types";
 import s from "./mobileApp.module.css";
 
 export interface CatalogItem {
@@ -62,7 +64,8 @@ export function AtendimentoFlow({
   priceTableName: string | null;
   consentConfigured: boolean;
   /** Última anamnese respondida do paciente, se houver. */
-  anamnesis?: { id: string; filledAt: string } | null;
+  /** Última anamnese respondida; `analysis` = análise por IA, quando já existe. */
+  anamnesis?: { id: string; filledAt: string; analysis: AnamnesisAiAnalysis | null } | null;
 }) {
   const draftKey = `m:atend:${appointmentId}`;
   const [treatments, setTreatments] = useState(initialTreatments);
@@ -250,6 +253,19 @@ export function AtendimentoFlow({
                 timeStyle: "short",
               })}
             </span>
+            {/* Resumo da análise por IA: o que se consulta na hora de prescrever. */}
+            {anamnesis.analysis && (
+              <span style={{ display: "grid", gap: 6, marginTop: 8 }}>
+                <MedChips analysis={anamnesis.analysis} />
+                {anamnesis.analysis.alertas
+                  .filter((a) => a.nivel === "alto")
+                  .map((a, i) => (
+                    <span key={i} style={{ fontSize: 13, color: "var(--danger)", fontWeight: 600 }}>
+                      ⚠️ {a.texto}
+                    </span>
+                  ))}
+              </span>
+            )}
           </span>
           <span aria-hidden="true">›</span>
         </a>

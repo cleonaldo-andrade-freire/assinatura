@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatBRDateTime, formatTimestampBR } from "@/lib/date";
 import { ANAMNESIS_STATE_LABEL, anamnesisState, answerColor } from "@/lib/anamnesisView";
 import { SharePdfButton } from "@/components/m/SharePdfButton";
+import { MobileAnamnesisAi } from "@/components/m/MobileAnamnesisAi";
 import type { Anamnesis } from "@/lib/database.types";
 import s from "@/components/m/mobileApp.module.css";
 
@@ -75,6 +76,15 @@ export default async function MobileAnamnesisDetail({
         <p className={s.empty}>O paciente ainda não respondeu esta anamnese.</p>
       ) : (
         <>
+          <MobileAnamnesisAi
+            clinicId={clinic.id}
+            anamnesisId={anamnesis.id}
+            analysis={anamnesis.ai_analysis}
+            analyzedAt={anamnesis.ai_analysis_at}
+            error={anamnesis.ai_analysis_error}
+            signedAt={signature?.signed_at_server ?? null}
+            filled={!!anamnesis.filled_at}
+          />
           {state === "respondida" && (
             <p className={s.cardHint} style={{ margin: "0 0 10px" }}>
               O paciente respondeu, mas ainda não assinou. As respostas servem pro atendimento.

@@ -5,7 +5,7 @@ import { upsertPatientFromContact } from "@/lib/patients";
 import { clinicHasConfiguredConsentTerm } from "@/lib/electronicConsent";
 import { brDateOnly } from "@/lib/date";
 import { AtendimentoFlow, type CatalogItem } from "@/components/m/AtendimentoFlow";
-import type { Appointment, PriceTable, PriceTableItem, Treatment, TreatmentDebit } from "@/lib/database.types";
+import type { AnamnesisAiAnalysis, Appointment, PriceTable, PriceTableItem, Treatment, TreatmentDebit } from "@/lib/database.types";
 import s from "@/components/m/mobileApp.module.css";
 
 export const dynamic = "force-dynamic";
@@ -89,14 +89,15 @@ export default async function MobileAtendimento({ params }: { params: { id: stri
   const { data: anamnesisData } = keys.length
     ? await supabase
         .from("anamneses")
-        .select("id, filled_at")
+        .select("id, filled_at, ai_analysis")
         .eq("clinic_id", clinic.id)
         .not("filled_at", "is", null)
         .or(keys.join(","))
         .order("filled_at", { ascending: false })
         .limit(1)
     : { data: [] };
-  const lastAnamnesis = (anamnesisData?.[0] as { id: string; filled_at: string } | undefined) ?? null;
+  const lastAnamnesis =
+    (anamnesisData?.[0] as { id: string; filled_at: string; ai_analysis: AnamnesisAiAnalysis | null } | undefined) ?? null;
 
   return (
     <AtendimentoFlow
@@ -109,7 +110,7 @@ export default async function MobileAtendimento({ params }: { params: { id: stri
       catalog={catalog}
       priceTableName={defaultTable?.name ?? null}
       consentConfigured={clinicHasConfiguredConsentTerm(clinic)}
-      anamnesis={lastAnamnesis ? { id: lastAnamnesis.id, filledAt: lastAnamnesis.filled_at } : null}
+      anamnesis={lastAnamnesis ? { id: lastAnamnesis.id, filledAt: lastAnamnesis.filled_at, analysis: lastAnamnesis.ai_analysis } : null}
     />
   );
 }
