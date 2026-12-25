@@ -138,6 +138,39 @@ export function ageFromBirthDate(birthDate: string | null | undefined, now = new
 }
 
 /**
+ * Sexo e nascimento do cadastro do paciente de uma anamnese: acha pelo
+ * telefone, depois pelo CPF. O que vier em `known` tem prioridade.
+ */
+export async function loadSexAndBirthDate(
+  supabase: SupabaseClient,
+  anamnesis: { clinic_id: string; patient_phone: string | null; patient_cpf: string | null },
+  known?: { sex?: "F" | "M" | null; birthDate?: string | null }
+): Promise<{ sex: "F" | "M" | null; birthDate: string | null }> {
+  let sex = known?.sex ?? null;
+  let birthDate = known?.birthDate ?? null;
+  if (sex && birthDate) return { sex, birthDate };
+
+  let patient: { sex: string | null; birth_date: string | null } | null = null;
+  for (const [column, value] of [
+    ["phone", anamnesis.patient_phone],
+    ["cpf", anamnesis.patient_cpf],
+  ] as const) {
+    if (patient || !value) continue;
+    const { data } = await supabase
+      .from("patients")
+      .select("sex, birth_date")
+      .eq("clinic_id", anamnesis.clinic_id)
+      .eq(column, value)
+      .limit(1)
+      .maybeSingle();
+    patient = data;
+  }
+  sex ??= patient?.sex === "F" || patient?.sex === "M" ? patient.sex : null;
+  birthDate ??= patient?.birth_date ?? null;
+  return { sex, birthDate };
+}
+
+/**
  * Gera a análise de uma anamnese e grava em `anamneses.ai_analysis`. Nunca
  * lança: falha vira `ai_analysis_error`, que a tela mostra com "tentar de novo".
  * Sexo e nascimento vêm do cadastro do paciente (achado pelo telefone, depois
@@ -158,33 +191,7 @@ export async function runAnamnesisAnalysis(
     const answers = (anamnesis.answers as AnamnesisAnswer[]) ?? [];
     if (answers.length === 0) return { ok: false, error: "A anamnese não tem respostas." };
 
-    let sex = known?.sex ?? null;
-    let birthDate = known?.birthDate ?? null;
-    if (!sex || !birthDate) {
-      let patient: { sex: string | null; birth_date: string | null } | null = null;
-      if (anamnesis.patient_phone) {
-        const { data } = await supabase
-          .from("patients")
-          .select("sex, birth_date")
-          .eq("clinic_id", anamnesis.clinic_id)
-          .eq("phone", anamnesis.patient_phone)
-          .limit(1)
-          .maybeSingle();
-        patient = data;
-      }
-      if (!patient && anamnesis.patient_cpf) {
-        const { data } = await supabase
-          .from("patients")
-          .select("sex, birth_date")
-          .eq("clinic_id", anamnesis.clinic_id)
-          .eq("cpf", anamnesis.patient_cpf)
-          .limit(1)
-          .maybeSingle();
-        patient = data;
-      }
-      sex ??= patient?.sex === "F" || patient?.sex === "M" ? patient.sex : null;
-      birthDate ??= patient?.birth_date ?? null;
-    }
+    const { sex, birthDate } = await loadSexAndBirthDate(supabase, anamnesis, known);
 
     const analysis = await analyzeAnamnesis({ sex, age: ageFromBirthDate(birthDate), answers });
     await supabase

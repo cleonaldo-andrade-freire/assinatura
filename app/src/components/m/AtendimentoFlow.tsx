@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PixCharge } from "@/components/PixCharge";
 import { PatientAvatar } from "@/components/PatientAvatar";
 import { appendDictated, useDictation } from "@/lib/useDictation";
+import { ClinicalChat } from "@/components/ClinicalChat";
 import { compressImage } from "@/lib/imageCompress";
 import { formatMoneyDisplay } from "@/lib/money";
 import { formatCPF, isValidCPF } from "@/lib/validation";
@@ -273,6 +274,11 @@ export function AtendimentoFlow({
           </span>
           <span aria-hidden="true">›</span>
         </a>
+      )}
+      {anamnesis && (
+        <div style={{ marginBottom: 14 }}>
+          <ClinicalChat clinicId={clinicId} anamnesisId={anamnesis.id} analysis={anamnesis.analysis} />
+        </div>
       )}
 
       {error && <div className={s.error}>{error}</div>}

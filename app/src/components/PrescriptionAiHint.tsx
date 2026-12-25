@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AnamnesisAiAnalysis } from "@/lib/database.types";
+import { ClinicalChat } from "@/components/ClinicalChat";
 import { MED_LABEL, STATUS_COLORS, STATUS_LABEL } from "@/components/AnamnesisAiCard";
 
 type Found = { anamnesisId: string; analysis: AnamnesisAiAnalysis | null };
@@ -63,6 +64,7 @@ export function PrescriptionAiHint({
           </Link>{" "}
           pra gerar.
         </span>
+        <ClinicalChat clinicId={clinicId} anamnesisId={found.anamnesisId} />
       </div>
     );
   }
@@ -125,6 +127,7 @@ export function PrescriptionAiHint({
         </Link>
         <span style={{ color: "var(--ink-soft)" }}>Apoio à decisão — a conduta é do dentista.</span>
       </div>
+      <ClinicalChat clinicId={clinicId} anamnesisId={found.anamnesisId} analysis={a} />
     </div>
   );
 }
