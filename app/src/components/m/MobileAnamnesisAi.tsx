@@ -3,6 +3,7 @@
 import type { AnamnesisAiAnalysis } from "@/lib/database.types";
 import { MED_LABEL, STATUS_COLORS, STATUS_LABEL, useAnamnesisAnalysis, type AnamnesisAiSource } from "@/components/AnamnesisAiCard";
 import { formatBRDateTime } from "@/lib/date";
+import { ClinicalChat } from "@/components/ClinicalChat";
 import s from "@/components/m/mobileApp.module.css";
 
 /** Selos dos três medicamentos — usados na análise completa e no atendimento. */
@@ -104,6 +105,7 @@ export function MobileAnamnesisAi(props: AnamnesisAiSource) {
           {error && <p style={{ margin: 0, fontSize: 13, color: "var(--danger)" }}>{error}</p>}
         </>
       )}
+      <ClinicalChat clinicId={props.clinicId} anamnesisId={props.anamnesisId} analysis={analysis} />
     </div>
   );
 }

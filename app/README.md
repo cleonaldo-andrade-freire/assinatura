@@ -99,6 +99,13 @@ Quando uma mensagem chega no webhook da Evolution API (`/api/webhooks/evolution/
 - **Modelo de dados** (`leads`/`lead_messages`, migration `059_lead_triage.sql`): um lead por telefone em triagem aberta (`status != 'scheduled'`); todo o histórico da conversa (paciente/bot/recepção) fica em `lead_messages`, usado tanto pro Kanban mostrar a thread completa quanto pra dar contexto multi-turn ao agente a cada nova mensagem.
 - Exige `ANTHROPIC_API_KEY` configurada (ver `.env.example`) — sem ela, a chamada ao agente falha (best-effort: loga o erro, não derruba o webhook, mas o paciente não recebe resposta do bot).
 
+## Chat clínico (dúvidas sobre a anamnese e medicamentos)
+
+O botão "💬 Tirar dúvida com a IA" aparece na anamnese, no atendimento do celular e no novo receituário (celular e painel), só pra owner e só quando o paciente tem anamnese respondida. A conversa fica ligada à anamnese (`clinical_chat_messages`, migration `088_clinical_chat.sql`), responde em streaming e pesquisa na web quando precisa, mostrando as fontes (`lib/clinicalChat.ts`, `api/clinics/[clinicId]/anamneses/[id]/chat`). Dá pra perguntar por voz (`useDictation`).
+
+- Vão pra IA sexo, idade, respostas, análise e a conversa. Nome completo, primeiro nome, CPF, telefone e e-mail digitados na pergunta são trocados antes de gravar e enviar (`redactIdentifiers`).
+- Exige `ANTHROPIC_API_KEY` (a mesma da análise) e a pesquisa na web habilitada na conta da Anthropic. `CLINICAL_CHAT_MONTHLY_LIMIT` define o máximo de perguntas por clínica no mês (padrão 150).
+
 ## Planos, trial e cobrança de excedente
 
 Os planos são **dado editável**, não constante no código: tabela `plans` (nome, preço, limite de anamneses, diferenciais, ordem de exibição, destaque "mais popular", ativo/inativo, preço de excedente — ver migrations `008_plans_table.sql` e `009_plan_overage_price.sql`). `clinics.plan`/`clinics.pending_plan` são `text` com foreign key pra `plans(id)` (antes era enum fechado do Postgres — trocado porque enum não dá pra editar/remover valor livremente). `lib/plans.ts` centraliza o acesso: `getActivePlans` (landing, seletores — só `active=true`), `getAllPlans` (CRUD do admin, inclui inativos), `getPlanById`, `planValueFor`/`effectiveMonthlyPrice` (cálculo de preço, considerando desconto customizado). CRUD completo em `/admin/plans` (`components/admin/PlanForm.tsx`, `api/admin/plans/`). Excluir um plano só funciona se nenhuma clínica o usa (a FK barra fisicamente) — a alternativa é desativar.

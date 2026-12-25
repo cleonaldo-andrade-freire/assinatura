@@ -120,6 +120,20 @@ export interface AnamnesisAiAnalysis {
   confirmar: string[];
 }
 
+export interface ClinicalChatSource {
+  title: string;
+  url: string;
+}
+
+/** Chat clínico com IA ligado à anamnese — ver lib/clinicalChat.ts e migration 088. */
+export interface ClinicalChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  sources: ClinicalChatSource[];
+  created_at: string;
+}
+
 export interface Signature {
   id: string;
   anamnesis_id: string;
